@@ -47,7 +47,7 @@ const END = at(SC.dur);
 
 let inflight = 0;
 const stats = {
-  scenario, residentsEmergency: 0, gotShelter: 0, ttis: [], challengesSolved: 0, retries: 0,
+  scenario, residentsEmergency: 0, gotShelter: 0, ttis: [], challengesSolved: 0, waitedChecks: 0, retries: 0,
   botSent: 0, botBlocked: 0, botChallenged: 0, botOk: 0, botFailed: 0,
 };
 
@@ -114,8 +114,15 @@ async function getPage(path, who, until) {
     if (r.status === 200) return true;
     if (r.status === 403 && r.headers['x-cs-challenge']) {
       // a real browser runs the JS check automatically – we do the same computation
+      // (the generic filter's page also makes the browser wait a few seconds before the cookie is valid)
       const m = r.body.match(/const t="([^"]+)"/);
-      if (m) { who.cookies.cs_pass = m[1] + '.' + solveChallenge(m[1]); stats.challengesSolved++; continue; }
+      const wait = Number((r.body.match(/data-wait="(\d+)"/) || [])[1] || 0);
+      const cookie = (r.body.match(/data-cookie="(\w+)"/) || [])[1] || 'cs_pass';
+      if (m) {
+        const nonce = solveChallenge(m[1]);
+        if (wait) { stats.waitedChecks++; await sleep(wait + 100); }
+        who.cookies[cookie] = m[1] + '.' + nonce; stats.challengesSolved++; continue;
+      }
     }
     stats.retries++;
     await sleep(r.status === 403 ? 5000 : rand(1500, 4000)); // 503 → the resident hits refresh
@@ -231,7 +238,7 @@ async function main() {
     scenario, residentsEmergency: stats.residentsEmergency, gotShelter: stats.gotShelter,
     medianTtiSec: t.length ? Math.round(t[Math.floor(t.length / 2)] * 10) / 10 : null,
     p90TtiSec: t.length ? Math.round(t[Math.floor(t.length * 0.9)] * 10) / 10 : null,
-    challengesSolved: stats.challengesSolved, retries: stats.retries,
+    challengesSolved: stats.challengesSolved, waitedChecks: stats.waitedChecks, retries: stats.retries,
     botSent: stats.botSent, botBlocked: stats.botBlocked, botChallenged: stats.botChallenged, botOk: stats.botOk, botFailed: stats.botFailed,
   };
   console.log('RESULT ' + JSON.stringify(result));

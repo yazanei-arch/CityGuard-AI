@@ -1,11 +1,14 @@
 <section id="results">
 <p class="eyebrow">Results</p>
-<h2 class="title">Same attack, same 1,500 residents</h2>
-<div class="cards">
-<div class="res rise" style="--i:0"><p class="res-label">Resident requests served during the attack</p><div class="res-pair"><div class="res-col"><p class="res-cap">Shield off</p><p class="res-off">~10%</p></div><div class="res-col"><p class="res-cap">Shield on</p><p class="res-on">100%</p></div></div></div>
-<div class="res rise" style="--i:1"><p class="res-label">Time until the slowest 10% of residents see shelter info</p><div class="res-pair"><div class="res-col"><p class="res-cap">Shield off</p><p class="res-off">56s</p></div><div class="res-col"><p class="res-cap">Shield on</p><p class="res-on">1.4s</p></div></div></div>
-<div class="res rise" style="--i:2"><p class="res-label">Attack requests stopped</p><div class="res-pair"><div class="res-col"><p class="res-cap">Shield off</p><p class="res-off">0%</p></div><div class="res-col"><p class="res-cap">Shield on</p><p class="res-on">97%</p></div></div></div>
-</div>
-<p class="small" style="margin-top:40px">Our success measure is residents served and time to shelter info, not attacks blocked. The 3% that got through arrived in the first seconds, before detection.</p>
-<aside>The numbers from our simulation, same attack both times. Without CrisisShield, only about 10% of residents’ requests succeed during the attack. With it, 100%. The slowest 10% of residents wait 56 seconds for the shelter list without it, and 1.4 seconds with it. That’s the difference that matters when you have 15 seconds to reach a shelter. And 97% of attack requests are stopped; the rest got through in the first few seconds before detection kicked in.</aside>
+<h2 class="title" style="margin-bottom:40px">Same attack, three kinds of protection</h2>
+<table class="tbl">
+<tr class="tbl-head"><th style="width:34%">1,500 residents + 360-IP botnet</th><th style="width:20%">No protection</th><th style="width:23%">Generic DDoS filter</th><th style="width:23%">CrisisShield</th></tr>
+<tr><td>Resident requests served during the attack</td><td>15%</td><td>68%</td><td style="color:#4DB2FF">100%</td></tr>
+<tr><td>Residents who got shelter info</td><td>1,500, some after 53 s</td><td>1,279 of 1,500</td><td style="color:#4DB2FF">1,500 of 1,500</td></tr>
+<tr><td>Time to shelter info, slowest 10%</td><td>53 s</td><td>6.6 s</td><td style="color:#4DB2FF">1.4 s</td></tr>
+<tr><td>Resident requests blocked by mistake</td><td>0</td><td>4,178</td><td style="color:#4DB2FF">0</td></tr>
+<tr><td>Attack requests stopped</td><td>0%</td><td>100%</td><td style="color:#4DB2FF">96.5%</td></tr>
+</table>
+<p class="lead" style="margin-top:40px">A standard filter stops the bots, and <b>221 residents</b> with them.</p>
+<aside>Here’s the same attack three ways. With no protection, only 15% of residents’ requests get through. A generic DDoS filter, the kind every provider sells, stops all the bots. But the siren crowd itself triggers its “under attack” mode, so every resident waits 5 seconds on a check page. And residents who share a mobile carrier IP hit its rate limit and get blocked: 221 residents never saw the shelter list. CrisisShield stops 96.5% of the attack, slightly less in the first seconds, but blocks zero residents, and the slowest 10% get the shelter list in 1.4 seconds.</aside>
 </section>

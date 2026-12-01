@@ -49,12 +49,21 @@ Real-world precedent: city websites and government services in Israel and worldw
 
 ## Measured results (simulation, same scenario, 1,500 residents + 360-IP botnet)
 
-| | Shield OFF | Shield ON |
-|---|---|---|
-| Resident requests served during the attack | **~10%** | **100%** |
-| Time to shelter info – median / slowest 10% | 7.4 s / **55.8 s** | 0.9 s / **1.4 s** |
-| Attack requests stopped | 0% | 97% (rest: first seconds before detection) |
-| IoT link detected | weak (time only) | **strong**: same source IP, auto-blocked city-wide |
+Scenario "DDoS during emergency", run once in each protection mode (pick the mode at the top right of the dashboard; the dashboard's **Comparison** card fills in as you run them).
+
+| | No protection | Generic DDoS filter | **CrisisShield** |
+|---|---|---|---|
+| Resident requests served during the attack | 15% | 68% | **100%** |
+| Residents who got shelter info | 1,500 / 1,500 (eventually) | **1,279 / 1,500** | **1,500 / 1,500** |
+| Time to shelter info – median / slowest 10% | 8.4 s / **53 s** | 6.1 s / 6.6 s | **1.0 s / 1.4 s** |
+| Resident requests blocked by the filter | 0 | **4,178** | **0** |
+| Attack requests stopped | 0% | 100% | 96.5% (the rest arrive in the first seconds, before detection) |
+
+**What the generic filter is:** what a typical DDoS product does with no knowledge of the emergency – a per-IP rate limit (more than 2 requests/s → blocked for 30 s) and an "under attack" mode that sends **every** visitor to a 5-second check page whenever traffic spikes. It stops the bots, but:
+- the siren crowd itself triggers "under attack" mode, so **every resident waits 5+ seconds** before seeing the shelter list;
+- residents behind a shared mobile-carrier IP (CGNAT) exceed the per-IP limit and are **blocked** – **221 residents never reached the shelter list**.
+
+CrisisShield stops slightly less attack traffic in the first seconds, but **no resident is blocked** and shelter info arrives in about a second. The IoT link (same source IP attacking cameras and the website) is detected in every mode; only CrisisShield acts on it.
 
 ## Run it
 
@@ -79,12 +88,12 @@ Buttons on the dashboard start scenarios. Each sends **real HTTP requests** from
 ## 7-minute demo script (Demo First)
 
 1. **(30s) Problem:** "Siren in the city: 1,500 residents open the site in the same minute. Attackers time their DDoS for that exact moment."
-2. **(1.5 min) Shield OFF → "DDoS during emergency":** residents' bars turn red, served drops to ~10%, server load at 100%. "This is what happens today."
-3. **(2.5 min) Reset, Shield ON → same scenario:** walk Detect → Assess → Contain → Recover.
+2. **(1.5 min) Generic filter → "DDoS during emergency":** the bots are stopped, but every resident waits on a 5-second check page and shared mobile IPs are blocked (red resident bars). "This is what a standard DDoS product does in an emergency." (Run *No protection* beforehand so its row is already in the Comparison card.)
+3. **(2.5 min) Reset, CrisisShield → same scenario:** walk Detect → Assess → Contain → Recover.
    - The evidence panel shows *why* (alert-area traffic vs. foreign / scripted / cache-busting).
    - Residents stay green at 100%. Shelter info arrives in under 1s.
    - The camera and traffic-controller attacks appear, and the MULTI-VECTOR badge lights up: "The flood was a diversion."
-4. **(1 min) Existing tools vs. us:** use the table above. "Cloudflare doesn't know a siren just sounded. We do."
+4. **(1 min) Existing tools vs. us:** scroll to the dashboard's Comparison card – all three modes side by side. "Cloudflare doesn't know a siren just sounded. We do."
 5. **(30s) Close:** "We don't just stop attacks. We make sure every resident gets to the shelter list."
 
 ## Honesty notes for judges

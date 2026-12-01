@@ -20,6 +20,15 @@
   button:hover{border-color:var(--blue)}
   button.primary{background:#1d3b5c;border-color:#2b5a8a}
   button.danger{background:#4a1d22;border-color:#7a2a31}
+  .modes{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .modes button{border:0;border-radius:0;border-left:1px solid var(--line);font-weight:600}
+  .modes button:first-child{border-left:0}
+  .modes button.sel-off{background:#4a1d22;color:#ffb3b5}
+  .modes button.sel-generic{background:#3a2c12;color:#ffd9a0}
+  .modes button.sel-crisis{background:#123524;color:#a9f0c6}
+  .cmp td,.cmp th{font-size:13.5px;padding:8px 6px}
+  .cmp td.num{font-variant-numeric:tabular-nums;font-weight:600}
+  .cmp tr.me td{background:#16212d}
   .toggle{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:7px;border:1px solid var(--line);cursor:pointer;user-select:none;font-weight:600}
   .toggle .dot{width:12px;height:12px;border-radius:50%}
   .toggle.on{background:#123524;border-color:#1f6b43}.toggle.on .dot{background:var(--green)}
@@ -96,7 +105,11 @@
     <button onclick="post('/api/stop')">■ Stop</button>
     <button onclick="post('/api/reset')">Reset</button>
   </div>
-  <div id="shield" class="toggle on" onclick="toggleShield()"><span class="dot"></span><span id="shieldTxt">Shield ON</span></div>
+  <div class="modes" role="group" aria-label="Protection mode">
+    <button id="m-off" onclick="setMode('off')" title="The server takes all traffic">No protection</button>
+    <button id="m-generic" onclick="setMode('generic')" title="A typical DDoS filter: per-IP rate limit + 5-second check page for everyone on any spike">Generic filter</button>
+    <button id="m-crisis" onclick="setMode('crisis')" title="Siren-aware scoring, invisible check only for suspicious sources, emergency pages first">CrisisShield</button>
+  </div>
 </header>
 
 <main>
@@ -164,6 +177,12 @@
     <div id="corr"><div class="muted" style="font-size:12.5px">No IoT incidents correlated.</div></div>
   </section>
 
+  <section class="card c12" id="cmpCard" style="display:none">
+    <h3>Comparison – same scenario, three kinds of protection</h3>
+    <div class="muted" style="font-size:12.5px;margin-bottom:8px" id="cmpNote"></div>
+    <div style="overflow-x:auto"><table class="cmp"><thead><tr><th>Protection</th><th>Residents served during the attack</th><th>Residents who got shelter info</th><th>Time to shelter info (median / slowest 10%)</th><th>Resident requests blocked by the filter</th><th>Attack requests stopped</th></tr></thead><tbody id="cmpBody"></tbody></table></div>
+  </section>
+
   <section class="card c12" id="reportCard" style="display:none">
     <h3>Last incident report</h3>
     <div class="report" id="report"></div>
@@ -180,7 +199,12 @@ async function post(url, body) {
   poll();
 }
 const scenario = name => post('/api/scenario', {name});
-const toggleShield = () => post('/api/shield', {on: !(state && state.shield)});
+const setMode = mode => post('/api/shield', {mode});
+const MODE_NAMES = {off: 'No protection', generic: 'Generic DDoS filter', crisis: 'CrisisShield'};
+const MODE_DESC = {
+  off: 'No protection – detection only. Attack traffic competes with residents for the server.',
+  generic: 'Generic DDoS filter – per-IP rate limit and a 5-second check page for every visitor on any spike. It cannot tell a siren crowd from a botnet.',
+};
 
 const CLS = {
   NORMAL:      {color:'var(--green)', desc:'Traffic matches the normal baseline.'},
@@ -193,18 +217,18 @@ const PHASES = [['DETECT','Detect'],['ASSESS','Assess'],['CONTAIN','Contain'],['
 
 function render(s) {
   state = s;
-  $('shield').className = 'toggle ' + (s.shield ? 'on' : 'off');
-  $('shieldTxt').textContent = s.shield ? 'Shield ON' : 'Shield OFF';
+  for (const m of ['off', 'generic', 'crisis']) $('m-' + m).className = s.mode === m ? 'sel-' + m : '';
 
   const c = CLS[s.cls];
   $('cls').textContent = s.clsLabel; $('cls').style.color = c.color;
-  $('clsdesc').textContent = s.shield ? c.desc : (s.cls === 'NORMAL' ? c.desc : 'Shield is OFF – detection only, no protection.');
+  $('clsdesc').textContent = s.mode === 'crisis' || s.cls === 'NORMAL' ? c.desc : MODE_DESC[s.mode];
   const chips = [];
   if (s.siren && s.siren.active) chips.push(`<span class="chip red">🚨 Alert: ${esc(s.siren.area)} · ${s.siren.ago}s ago</span>`);
   if (s.lite) chips.push('<span class="chip amber">Lite emergency mode</span>');
   if (s.multiVector) chips.push('<span class="chip red">MULTI-VECTOR: IoT linked</span>');
   if (s.scenario) chips.push(`<span class="chip blue">Scenario: ${esc(s.scenario.name)} · ${s.scenario.running ? s.scenario.elapsed + 's' : 'finished'}</span>`);
-  if (!s.shield) chips.push('<span class="chip red">Protection disabled</span>');
+  if (s.mode === 'off') chips.push('<span class="chip red">No protection</span>');
+  if (s.mode === 'generic') chips.push(`<span class="chip amber">Generic DDoS filter${s.genUnder ? ' · “under attack” mode: everyone waits 5s' : ''}</span>`);
   $('chips').innerHTML = chips.join('');
 
   drawGauge(s.risk);
@@ -253,11 +277,33 @@ function render(s) {
   if (s.report) {
     const r = s.report;
     $('reportCard').style.display = '';
-    $('report').innerHTML = `Shield <b>${r.shield ? 'ON' : 'OFF'}</b> · duration <b>${r.duration}s</b> · peak <b>${r.peakRps} req/s</b> · residents served <b>${r.residentsServedPct}%</b>` +
+    $('report').innerHTML = `Protection <b>${esc(MODE_NAMES[r.mode] || (r.shield ? 'CrisisShield' : 'No protection'))}</b> · duration <b>${r.duration}s</b> · peak <b>${r.peakRps} req/s</b> · residents served <b>${r.residentsServedPct}%</b>` +
       (r.hadAttack && r.attackStoppedPct !== null ? ` · attack requests stopped <b>${r.attackStoppedPct}%</b>` : '') +
       ` · <b>${r.shelterReached}/${r.shelterTotal}</b> alert-time residents reached shelter info (median <b>${r.medianTtiSec ?? '–'}s</b>)` +
       (s.genResult ? `<div class="muted" style="margin-top:6px">Generator view: ${s.genResult.gotShelter}/${s.genResult.residentsEmergency} residents got shelter info · median ${s.genResult.medianTtiSec ?? '–'}s · p90 ${s.genResult.p90TtiSec ?? '–'}s · ${s.genResult.botSent} bot requests sent, ${s.genResult.botOk} served</div>` : '');
   } else $('reportCard').style.display = 'none';
+
+  // comparison: prefer the scenario currently loaded, else the full emergency scenario
+  const cmp = s.comparison || {};
+  const scen = (s.scenario && cmp[s.scenario.name]) ? s.scenario.name : (cmp.combo ? 'combo' : Object.keys(cmp)[0]);
+  if (scen) {
+    const rows = cmp[scen];
+    $('cmpCard').style.display = '';
+    const SCEN = {combo: 'DDoS during emergency', attack: 'DDoS only', surge: 'Emergency surge', normal: 'Normal day'};
+    const missing = ['off', 'generic', 'crisis'].filter(m => !rows[m]).map(m => MODE_NAMES[m]);
+    $('cmpNote').textContent = `Scenario: ${SCEN[scen] || scen}.` + (missing.length ? ` Not run yet in: ${missing.join(', ')} – pick the mode at the top right and run the scenario.` : ' All three modes measured.');
+    const pct = (v, good) => v === null || v === undefined ? '–' : `<span style="color:${good(v) ? 'var(--green)' : 'var(--red)'}">${v}%</span>`;
+    $('cmpBody').innerHTML = ['off', 'generic', 'crisis'].map(m => {
+      const r = rows[m];
+      if (!r) return `<tr><td>${MODE_NAMES[m]}</td><td colspan="5" class="muted">not run yet</td></tr>`;
+      return `<tr class="${s.mode === m ? 'me' : ''}"><td><b>${MODE_NAMES[m]}</b></td>` +
+        `<td class="num">${pct(r.residentsServedDuringAttackPct ?? r.residentsServedPct, v => v >= 95)}</td>` +
+        `<td class="num">${r.gotShelter ?? '–'} / ${r.residents ?? '–'}</td>` +
+        `<td class="num">${r.medianTtiSec ?? '–'}s / ${r.p90TtiSec ?? '–'}s</td>` +
+        `<td class="num">${r.residentsBlockedByFilter}</td>` +
+        `<td class="num">${pct(r.attackStoppedPct, v => v >= 90)}</td></tr>`;
+    }).join('');
+  } else $('cmpCard').style.display = 'none';
 }
 
 function setKpi(id, v, fmt, colorFn) {

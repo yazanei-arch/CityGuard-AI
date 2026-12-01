@@ -66,10 +66,20 @@ function initIot() {
   return d;
 }
 
-function freshState(shield = true) {
+// Protection modes:
+//   off     – no protection (the server takes everything)
+//   generic – a typical DDoS filter: per-IP rate limit + "under attack" 5-second check for every visitor on any spike
+//   crisis  – CrisisShield (siren-aware scoring, invisible check only for suspicious sources, lite mode, IoT link)
+const MODES = ['off', 'generic', 'crisis'];
+const MODE_LABEL = { off: 'No protection', generic: 'Generic DDoS filter', crisis: 'CrisisShield' };
+const GENERIC = { rateLimit: 2, blockMs: 30000, waitMs: 5000 };
+const comparison = {};   // scenario -> mode -> results (kept across resets)
+
+function freshState(mode = 'crisis') {
   const now = Date.now();
   return {
-    shield, startedAt: now,
+    mode, shield: mode === 'crisis', startedAt: now,
+    genUnder: false, genCalm: 0, genBlocks: 0, genLastLog: 0,
     siren: null,
     sessions: new Set(),
     ips: new Map(),
@@ -89,7 +99,7 @@ function freshState(shield = true) {
     scenario: null, genResult: null,
   };
 }
-let S = freshState(true);
+let S = freshState('crisis');
 let genProc = null;
 
 function log(level, msg) {
@@ -263,12 +273,30 @@ function litePage(p) {
       : `<div class="card"><h2>מקלטים פתוחים</h2>${shelterTable()}</div>`;
   return page('חירום', body, lite + alertBanner());
 }
-function challengePage(token) {
+// cookie: cs_pass for CrisisShield's invisible check; cs_gpass for the generic filter's 5-second "under attack" page
+function challengePage(token, cookie = 'cs_pass', waitMs = 0) {
+  const msg = waitMs ? 'בודקים את הדפדפן שלכם. אנא המתינו 5 שניות…' : 'בודקים שאתם דפדפן אמיתי… זה לוקח פחות משנייה.';
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>בדיקת דפדפן</title></head>
-<body style="font-family:Arial;text-align:center;padding-top:80px"><h2>בודקים שאתם דפדפן אמיתי…</h2><p>זה לוקח פחות משנייה. הדף ייטען מחדש אוטומטית.</p>
+<body style="font-family:Arial;text-align:center;padding-top:80px" data-wait="${waitMs}" data-cookie="${cookie}"><h2>${msg}</h2><p>הדף ייטען מחדש אוטומטית.</p>
 <script>(async()=>{const t="${token}";const e=new TextEncoder();let n=0;
 while(true){const b=new Uint8Array(await crypto.subtle.digest('SHA-256',e.encode(t+'.'+n)));if(b[0]===0&&b[1]<16)break;n++}
-document.cookie="cs_pass="+t+"."+n+";path=/;max-age=600";location.reload()})()</script></body></html>`;
+await new Promise(r=>setTimeout(r,${waitMs}));
+document.cookie="${cookie}="+t+"."+n+";path=/;max-age=600";location.reload()})()</script></body></html>`;
+}
+
+// Generic filter: what a typical DDoS product does, with no knowledge of the emergency.
+function decideGeneric(rec, now, rate, cookies, ip) {
+  if (rec.gBlockedUntil > now) return 'block';
+  if (rate > GENERIC.rateLimit) {                       // per-IP rate limit
+    rec.gBlockedUntil = now + GENERIC.blockMs; S.genBlocks++;
+    return 'block';
+  }
+  if (S.genUnder) {                                     // "under attack" mode: everyone waits 5 s once
+    const c = cookies.cs_gpass;
+    const ok = verifyPass(c, ip, now) && now - Number(c.split('.')[0]) >= GENERIC.waitMs;
+    if (!ok) return 'gchallenge';
+  }
+  return 'allow';
 }
 const shedPage = () => page('עומס', `<div class="card"><h2>השירות אינו זמין זמנית</h2><p>בשל מצב חירום אנו מתעדפים מידע מציל חיים. <a href="/shelters">רשימת המקלטים</a></p></div>`);
 
@@ -327,9 +355,14 @@ function handleSite(req, res, url) {
   // ---- decision
   let action = 'allow';
   scoreSource(rec, now);                       // always score (detect-only when shield is off)
-  if (S.shield) action = decide(rec, now, rate);
-  rec.action = action;
+  if (S.mode === 'crisis') action = decide(rec, now, rate);
+  else if (S.mode === 'generic') action = decideGeneric(rec, now, rate, cookies, ip);
+  rec.action = action === 'gchallenge' ? 'challenge' : action;
 
+  if (action === 'gchallenge') {
+    spendForced(COST.challenge, now); outcome(truth, 'challenged');
+    return send(res, 403, challengePage(challengeToken(ip, now), 'cs_gpass', GENERIC.waitMs), { 'x-cs-challenge': '1' });
+  }
   if (action === 'block') {
     spendForced(COST.blocked, now); outcome(truth, 'blocked');
     return send(res, 403, 'Blocked by CrisisShield', { 'content-type': 'text/plain' });
@@ -439,6 +472,19 @@ function tick() {
     S.cls = c; S.clsSince = now;
   }
   if (c === 'NORMAL') S.baseline = 0.9 * S.baseline + 0.1 * Math.max(S.rps, 1);
+  S.history[S.history.length - 1].att = isAttack(S.cls);
+
+  // ---- generic filter: turns on "under attack" mode on ANY spike (it cannot tell a siren crowd from a botnet)
+  if (S.mode === 'generic') {
+    if (spike) {
+      S.genCalm = 0;
+      if (!S.genUnder) { S.genUnder = true; log('warn', `Generic filter: traffic spike → "under attack" mode ON – every visitor must wait ${GENERIC.waitMs / 1000}s on a check page`); }
+    } else if (S.genUnder && ++S.genCalm >= 15) { S.genUnder = false; log('ok', 'Generic filter: "under attack" mode OFF'); }
+    if (S.genBlocks && now - S.genLastLog > 5000) {
+      log('crit', `Generic filter: rate limit (> ${GENERIC.rateLimit} req/s per IP) blocked ${S.genBlocks} IP(s) for ${GENERIC.blockMs / 1000}s – this includes shared mobile-carrier IPs used by many residents`);
+      S.genBlocks = 0; S.genLastLog = now;
+    }
+  }
 
   // ---- risk score
   let risk = S.attackEvidence * 1.2;
@@ -493,8 +539,9 @@ function tick() {
       if (isAttack(S.cls) && !S.incident.hadAttack) enterContain();
       else if (!isAttack(S.cls) && (S.incident.hadAttack || S.cls === 'NORMAL')) {
         setPhase('RECOVER', 'ok', !S.incident.hadAttack ? 'Surge subsided – returning to normal operation.'
-          : S.shield ? 'Attack traffic subsided – releasing blocks gradually (60s expiry), keeping residents prioritized.'
-            : 'Attack traffic subsided – server recovering on its own (no protection was active).');
+          : S.mode === 'crisis' ? 'Attack traffic subsided – releasing blocks gradually (60s expiry), keeping residents prioritized.'
+            : S.mode === 'generic' ? 'Attack traffic subsided – generic filter keeps checking everyone until traffic is calm.'
+              : 'Attack traffic subsided – server recovering on its own (no protection was active).');
       }
       break;
     case 'RECOVER':
@@ -514,10 +561,13 @@ function tick() {
 function enterContain() {
   if (isAttack(S.cls)) {
     S.incident.hadAttack = true;
-    if (S.shield) setPhase('CONTAIN', 'crit', 'Containment active: blocking high-confidence bots, browser-checking suspicious sources, residents untouched, emergency pages prioritized.');
-    else setPhase('CONTAIN', 'crit', 'Shield is DISABLED – no containment. Attack traffic competes with residents for server capacity.');
+    if (S.mode === 'crisis') setPhase('CONTAIN', 'crit', 'Containment active: blocking high-confidence bots, browser-checking suspicious sources, residents untouched, emergency pages prioritized.');
+    else if (S.mode === 'generic') setPhase('CONTAIN', 'crit', 'Generic filter: per-IP rate limits and a 5-second check page for EVERY visitor, residents included. No emergency context, no priority for shelter pages.');
+    else setPhase('CONTAIN', 'crit', 'No protection – attack traffic competes with residents for server capacity.');
   } else {
-    setPhase('CONTAIN', 'info', S.shield ? 'No attack – nothing to block. Load management: lite emergency mode, emergency pages prioritized, everyone served.' : 'No attack – shield disabled, server handling load unassisted.');
+    setPhase('CONTAIN', 'info', S.mode === 'crisis' ? 'No attack – nothing to block. Load management: lite emergency mode, emergency pages prioritized, everyone served.'
+      : S.mode === 'generic' ? 'Generic filter treats the siren crowd as a possible attack: every resident must wait on a check page, and shared mobile IPs hit the rate limit.'
+        : 'No attack – no protection, server handling load unassisted.');
   }
 }
 
@@ -535,7 +585,7 @@ function closeIncident(now) {
     residentsServedPct: resTotal ? Math.round(1000 * r.ok / resTotal) / 10 : 100,
     attackStoppedPct: botTotal ? Math.round(1000 * (b.blocked + b.challenged) / botTotal) / 10 : null,
     shelterReached: k.reached, shelterTotal: k.total, medianTtiSec: k.median,
-    shield: S.shield,
+    shield: S.shield, mode: S.mode,
   };
   log('ok', `Incident report: ${S.report.duration}s, peak ${S.report.peakRps} req/s, residents served ${S.report.residentsServedPct}%` +
     (S.report.attackStoppedPct !== null && inc.hadAttack ? `, attack requests stopped ${S.report.attackStoppedPct}%` : '') +
@@ -603,10 +653,10 @@ function handleIot(ev) {
 // ---------------------------------------------------------------- scenarios
 function startScenario(name) {
   stopScenario(true);
-  const shield = S.shield;
-  S = freshState(shield);
+  const mode = S.mode;
+  S = freshState(mode);
   S.scenario = { name, startedAt: Date.now() };
-  log('info', `Scenario "${name}" started (shield ${shield ? 'ON' : 'OFF'})`);
+  log('info', `Scenario "${name}" started – protection: ${MODE_LABEL[mode]}`);
   genProc = spawn(process.execPath, [path.join(__dirname, 'generator.js'), name, '--port', String(PORT)], { stdio: ['ignore', 'pipe', 'inherit'] });
   const proc = genProc;
   let buf = '';
@@ -615,13 +665,37 @@ function startScenario(name) {
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (line.startsWith('RESULT ')) { try { S.genResult = JSON.parse(line.slice(7)); } catch { /* ignore */ } }
+      if (line.startsWith('RESULT ')) { try { S.genResult = JSON.parse(line.slice(7)); recordComparison(name, S.genResult); } catch { /* ignore */ } }
       else if (line) console.log('  [generator] ' + line);
     }
   });
   proc.on('exit', () => {
     if (genProc === proc) { genProc = null; if (S.scenario) { S.scenario.ended = Date.now(); log('info', `Scenario "${name}" finished`); } }
   });
+}
+// Store one result per (scenario, mode) so the dashboard can show the three modes side by side.
+function recordComparison(name, g) {
+  const att = S.history.filter(h => h.att);
+  const sum = (arr, k, x) => arr.reduce((a, h) => a + h.out[k][x], 0);
+  const served = (arr) => {
+    const ok = sum(arr, 'resident', 'ok'), bad = sum(arr, 'resident', 'failed') + sum(arr, 'resident', 'blocked') + sum(arr, 'resident', 'shed');
+    return ok + bad ? Math.round(1000 * ok / (ok + bad)) / 10 : null;
+  };
+  const b = S.totals.bot;
+  const botAll = b.ok + b.failed + b.blocked + b.challenged + b.shed;
+  comparison[name] = comparison[name] || {};
+  comparison[name][S.mode] = {
+    at: Date.now(),
+    residentsServedDuringAttackPct: att.length ? served(att) : null,
+    residentsServedPct: served(S.history),
+    residentsBlockedByFilter: S.totals.resident.blocked,
+    gotShelter: g.gotShelter, residents: g.residentsEmergency,
+    medianTtiSec: g.medianTtiSec, p90TtiSec: g.p90TtiSec,
+    attackStoppedPct: botAll ? Math.round(1000 * (b.blocked + b.challenged) / botAll) / 10 : null,
+  };
+  const r = comparison[name][S.mode];
+  log('ok', `Result saved for comparison – ${MODE_LABEL[S.mode]}: residents served during attack ${r.residentsServedDuringAttackPct ?? '–'}%, ` +
+    `time to shelter info median ${r.medianTtiSec ?? '–'}s / slowest 10% ${r.p90TtiSec ?? '–'}s, attack stopped ${r.attackStoppedPct ?? '–'}%`);
 }
 function stopScenario(silent) {
   if (genProc) { genProc.kill(); genProc = null; if (!silent) log('info', 'Scenario stopped'); }
@@ -636,18 +710,19 @@ function stateJson() {
   const botStop = sum('bot', 'blocked') + sum('bot', 'challenged');
   const botAll = botStop + sum('bot', 'ok') + sum('bot', 'failed') + sum('bot', 'shed');
   const sources = [...S.ips.values()].filter(r => r.last > now - 5000)
-    .map(r => ({ ip: r.ip, country: r.country, area: r.area, rate: r.times.filter(t => t > now - 5000).length / 5, score: r.score, action: r.blockedUntil > now ? 'block' : r.action, why: r.why.slice(0, 3) }))
+    .map(r => ({ ip: r.ip, country: r.country, area: r.area, rate: r.times.filter(t => t > now - 5000).length / 5, score: r.score, action: (r.blockedUntil > now || r.gBlockedUntil > now) ? 'block' : r.action, why: r.gBlockedUntil > now ? [`generic rate limit (> ${GENERIC.rateLimit} req/s per IP)`] : r.why.slice(0, 3) }))
     .sort((a, b) => b.score - a.score || b.rate - a.rate).slice(0, 12);
   const pre = new Map();
   for (const r of S.ips.values()) {
     if (r.last < now - 5000) continue;
     const k = prefix16(r.ip);
     const x = pre.get(k) || { prefix: k + '.0.0/16', country: r.country, ips: 0, rate: 0, blocked: 0 };
-    x.ips++; x.rate += r.times.filter(t => t > now - 5000).length / 5; if (r.blockedUntil > now) x.blocked++;
+    x.ips++; x.rate += r.times.filter(t => t > now - 5000).length / 5; if (r.blockedUntil > now || r.gBlockedUntil > now) x.blocked++;
     pre.set(k, x);
   }
   return {
-    now, shield: S.shield, capacity: CAPACITY, cityArea: CITY_AREA,
+    now, shield: S.shield, mode: S.mode, modeLabel: MODE_LABEL[S.mode], genUnder: S.genUnder, comparison,
+    capacity: CAPACITY, cityArea: CITY_AREA,
     siren: S.siren ? { area: S.siren.area, ago: Math.round((now - S.siren.t) / 1000), active: !!sirenActive(now) } : null,
     cls: S.cls, clsLabel: CLS_LABEL[S.cls], phase: S.phase, phaseSince: S.phaseSince,
     risk: S.risk, rps: Math.round(S.rps), util: S.util, lite: S.lite, baseline: S.baseline, attackEvidence: S.attackEvidence,
@@ -688,11 +763,14 @@ async function handleApi(req, res, url) {
   if (req.method !== 'POST') return json(res, { error: 'not found' }, 404);
   const body = await readBody(req);
   switch (p) {
-    case '/api/shield':
-      S.shield = !!body.on;
-      log(S.shield ? 'ok' : 'crit', `Shield ${S.shield ? 'ENABLED' : 'DISABLED'} by operator`);
+    case '/api/shield': {
+      const mode = MODES.includes(body.mode) ? body.mode : (body.on === false ? 'off' : 'crisis');
+      S.mode = mode; S.shield = mode === 'crisis';
       if (!S.shield) S.lite = false;
+      if (mode !== 'generic') S.genUnder = false;
+      log(mode === 'crisis' ? 'ok' : 'crit', `Protection set to: ${MODE_LABEL[mode]}`);
       return json(res, { ok: true });
+    }
     case '/api/siren':
       S.siren = { area: String(body.area || CITY_AREA).slice(0, 40), t: Date.now() };
       log('crit', `ALERT FEED (simulated Home Front Command): sirens in ${S.siren.area}`);
@@ -708,7 +786,7 @@ async function handleApi(req, res, url) {
       return json(res, { ok: true });
     case '/api/reset':
       stopScenario(true);
-      S = freshState(S.shield);
+      S = freshState(S.mode);
       log('info', 'State reset');
       return json(res, { ok: true });
     default:

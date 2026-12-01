@@ -55,10 +55,11 @@
 
   .r-head { font-size: 3.4cqw; font-weight: 700; }
   .r-cards { display: flex; gap: 2.4cqw; }
-  .r-card { width: 30cqw; background: var(--panel); border: 2px solid var(--line); border-radius: 1.4cqw; padding: 2cqw; display: flex; flex-direction: column; gap: .8cqw; }
+  .r-card.mid-c .r-num { color: var(--bot); }
+  .r-card { width: 27cqw; background: var(--panel); border: 2px solid var(--line); border-radius: 1.4cqw; padding: 2cqw; display: flex; flex-direction: column; gap: .8cqw; }
   .r-card.good { border-color: var(--res); }
   .r-label { font-size: 1.7cqw; font-weight: 500; color: var(--muted); }
-  .r-num { font-size: 6.4cqw; font-weight: 700; line-height: 1; }
+  .r-num { font-size: 5.6cqw; font-weight: 700; line-height: 1; }
   .r-card.bad-c .r-num { color: var(--bad); }
   .r-card.good .r-num { color: var(--res); }
   .r-text { font-size: 1.75cqw; line-height: 1.35; color: var(--ink); text-wrap: balance; }
@@ -94,7 +95,8 @@
     <div class="overlay off" id="resultCard">
       <div class="r-head" id="rHead"></div>
       <div class="r-cards">
-        <div class="r-card bad-c"><div class="r-label" id="r1l"></div><div class="r-num">~10%</div><div class="r-text" id="r1t"></div></div>
+        <div class="r-card bad-c"><div class="r-label" id="r1l"></div><div class="r-num">15%</div><div class="r-text" id="r1t"></div></div>
+        <div class="r-card mid-c"><div class="r-label" id="r3l"></div><div class="r-num">68%</div><div class="r-text" id="r3t"></div></div>
         <div class="r-card good"><div class="r-label" id="r2l"></div><div class="r-num">100%</div><div class="r-text" id="r2t"></div></div>
       </div>
       <div class="r-tag" id="rTag"></div>
@@ -106,6 +108,13 @@
   <div class="controls">
     <button class="primary" id="play" type="button">Pause</button>
     <button id="restart" type="button">Restart</button>
+    <span class="speeds" role="group" aria-label="Playback speed" style="display:flex;gap:4px;align-items:center">
+      <span class="hint" style="margin-inline-end:2px">Speed</span>
+      <button type="button" data-speed="1" class="on">1×</button>
+      <button type="button" data-speed="1.5">1.5×</button>
+      <button type="button" data-speed="2">2×</button>
+      <button type="button" data-speed="3">3×</button>
+    </span>
     <span class="spacer"></span>
     <span id="sceneBtns" style="display:flex;flex-wrap:wrap;gap:6px"></span>
     <span class="spacer"></span>
@@ -113,24 +122,24 @@
     <button id="langHe" type="button">עברית</button>
     <button id="fs" type="button">Fullscreen</button>
   </div>
-  <p class="hint">To record a video: press Fullscreen (or record just the frame above), then Restart. Keys: Space play/pause · R restart · L switch language.</p>
+  <p class="hint">To record a video: press Fullscreen (or record just the frame above), then Restart. Keys: Space play/pause · R restart · L switch language · S change speed.</p>
 </div>
 
 <script>
 (() => {
-  const W = 1600, H = 900, SHX = 860, CAP = 20, TOTAL = 68;
+  const W = 1600, H = 900, SHX = 860, CAP = 20, TOTAL = 82, GEN_WAIT = 5;
   const SITE = { x: 1170, y: 170, w: 360, h: 340 };
   const CLOUD = { x: 250, y: 165 };
   const CAM = { x: 985, y: 655 }, TL = { x: 1100, y: 655 };
 
   const SCENES = [
     { id: 'intro', start: 0 }, { id: 'normal', start: 4 }, { id: 'siren', start: 11 }, { id: 'attack', start: 20 },
-    { id: 'shield', start: 32 }, { id: 'iot', start: 47 }, { id: 'result', start: 58 },
+    { id: 'generic', start: 32 }, { id: 'shield', start: 46 }, { id: 'iot', start: 61 }, { id: 'result', start: 72 },
   ];
 
   const T = {
     en: {
-      scene: { intro: 'Intro', normal: 'Normal day', siren: 'Sirens', attack: 'The attack', shield: 'CrisisShield', iot: 'The distraction', result: 'Result' },
+      scene: { intro: 'Intro', normal: 'Normal day', siren: 'Sirens', attack: 'The attack', generic: 'Regular filter', shield: 'CrisisShield', iot: 'The distraction', result: 'Result' },
       eyebrow: 'Smart City Cyber · Beyond Cyber 2026',
       sub: 'How we keep the city website working for residents during an emergency',
       captions: [
@@ -139,26 +148,31 @@
         [16, 'The site handles the rush. Everyone sees the shelter list.'],
         [20, 'At that exact moment, attackers flood the site with fake traffic from bots.'],
         [25, 'The server is overloaded. Most residents can’t load the page, and don’t know where to go.'],
-        [32, 'Now with CrisisShield in front of the website. It knows a siren just sounded, so it expects a crowd of residents.'],
-        [38, 'Residents go straight through. Bots are blocked.'],
-        [42, 'Anyone suspicious gets a quick, invisible check. People pass in a split second, bots fail.'],
-        [47, 'The flood was also a distraction: the same attacker is hacking city cameras and traffic lights.'],
-        [51, 'CrisisShield connects the dots and blocks that attacker across all city systems.'],
-        [55, 'Cameras and traffic lights are restored.'],
+        [32, 'First, a regular DDoS filter, the kind most websites buy. It doesn’t know there was a siren.'],
+        [36, 'It sees a huge spike, so it makes everyone wait 5 seconds on a check page, residents included.'],
+        [41, 'Residents who share a mobile network address (purple) look like attackers, so they get blocked.'],
+        [46, 'Now CrisisShield instead. It knows a siren just sounded, so it expects a crowd of residents.'],
+        [52, 'Residents go straight through, including those on a shared mobile network. Bots are blocked.'],
+        [56, 'Anyone suspicious gets a quick, invisible check. People pass in a split second, bots fail.'],
+        [61, 'The flood was also a distraction: the same attacker is hacking city cameras and traffic lights.'],
+        [65, 'CrisisShield connects the dots and blocks that attacker across all city systems.'],
+        [69, 'Cameras and traffic lights are restored.'],
       ],
       residents: 'Residents', attackers: 'Attackers (bots)', site: 'City website', alert: 'ALERT – go to a shelter',
       shelters: 'Open shelters', online: 'Online', overloaded: 'Overloaded', protected: 'Protected', load: 'Server load',
       cantLoad: 'Page won’t load', siren: 'SIREN', meter: 'Residents getting through', resident: 'Resident', bot: 'Bot',
       suspicious: 'Suspicious', checking: 'checking…', iot: 'Cameras & traffic lights', same: 'Same attacker!',
       blocked: 'BLOCKED EVERYWHERE', hacked: 'hacked', restored: 'restored',
+      generic: 'Regular DDoS filter', wait: 'Everyone waits 5 s', filtered: 'Filtered', shared: 'Shared mobile IP',
       rHead: 'The result', r1l: 'Without protection', r1t: 'of residents could load the page during the attack',
+      r3l: 'Regular DDoS filter', r3t: 'of residents got through. Everyone waited 5 s, and 221 residents were blocked',
       r2l: 'With CrisisShield', r2t: 'of residents got the shelter list, within about a second',
       rTag: 'We don’t just stop attacks. We make sure every resident gets to the shelter list.',
       rFoot: 'Measured in our prototype: 1,500 simulated residents and a 360-IP botnet.',
       play: 'Play', pause: 'Pause', replay: 'Replay',
     },
     he: {
-      scene: { intro: 'פתיחה', normal: 'יום רגיל', siren: 'אזעקה', attack: 'המתקפה', shield: 'CrisisShield', iot: 'הסחת הדעת', result: 'התוצאה' },
+      scene: { intro: 'פתיחה', normal: 'יום רגיל', siren: 'אזעקה', attack: 'המתקפה', generic: 'פילטר רגיל', shield: 'CrisisShield', iot: 'הסחת הדעת', result: 'התוצאה' },
       eyebrow: 'Smart City Cyber · Beyond Cyber 2026',
       sub: 'איך אנחנו שומרים על אתר העירייה זמין לתושבים בשעת חירום',
       captions: [
@@ -167,19 +181,24 @@
         [16, 'האתר עומד בעומס. כולם רואים את רשימת המקלטים.'],
         [20, 'בדיוק באותו רגע, תוקפים מציפים את האתר בתעבורה מזויפת של בוטים.'],
         [25, 'השרת קורס מעומס. רוב התושבים לא מצליחים לפתוח את הדף, ולא יודעים לאן ללכת.'],
-        [32, 'עכשיו עם CrisisShield לפני האתר. הוא יודע שהייתה אזעקה, ולכן מצפה להמון תושבים.'],
-        [38, 'תושבים עוברים ישר. בוטים נחסמים.'],
-        [42, 'מי שנראה חשוד עובר בדיקה מהירה ושקופה. אנשים עוברים תוך שבריר שנייה, בוטים נכשלים.'],
-        [47, 'ההצפה הייתה גם הסחת דעת: אותו תוקף פורץ למצלמות ולרמזורים של העיר.'],
-        [51, 'CrisisShield מחבר בין האירועים, וחוסם את התוקף בכל מערכות העיר.'],
-        [55, 'המצלמות והרמזורים חוזרים לפעול.'],
+        [32, 'קודם, פילטר DDoS רגיל, מהסוג שרוב האתרים קונים. הוא לא יודע שהייתה אזעקה.'],
+        [36, 'הוא רואה קפיצה ענקית, ולכן מכריח את כולם לחכות 5 שניות בדף בדיקה, כולל התושבים.'],
+        [41, 'תושבים שחולקים כתובת רשת סלולרית (בסגול) נראים כמו תוקפים, ולכן נחסמים.'],
+        [46, 'עכשיו CrisisShield במקומו. הוא יודע שהייתה אזעקה, ולכן מצפה להמון תושבים.'],
+        [52, 'תושבים עוברים ישר, גם אלה שברשת סלולרית משותפת. בוטים נחסמים.'],
+        [56, 'מי שנראה חשוד עובר בדיקה מהירה ושקופה. אנשים עוברים תוך שבריר שנייה, בוטים נכשלים.'],
+        [61, 'ההצפה הייתה גם הסחת דעת: אותו תוקף פורץ למצלמות ולרמזורים של העיר.'],
+        [65, 'CrisisShield מחבר בין האירועים, וחוסם את התוקף בכל מערכות העיר.'],
+        [69, 'המצלמות והרמזורים חוזרים לפעול.'],
       ],
       residents: 'תושבים', attackers: 'תוקפים (בוטים)', site: 'אתר העירייה', alert: 'התרעה – היכנסו למקלט',
       shelters: 'מקלטים פתוחים', online: 'פעיל', overloaded: 'קורס מעומס', protected: 'מוגן', load: 'עומס על השרת',
       cantLoad: 'הדף לא נטען', siren: 'אזעקה', meter: 'תושבים שמצליחים להיכנס', resident: 'תושב', bot: 'בוט',
       suspicious: 'חשוד', checking: 'בודק…', iot: 'מצלמות ורמזורים', same: 'אותו תוקף!',
       blocked: 'נחסם בכל המערכות', hacked: 'נפרץ', restored: 'שוחזר',
+      generic: 'פילטר DDoS רגיל', wait: 'כולם מחכים 5 שניות', filtered: 'מסונן', shared: 'IP סלולרי משותף',
       rHead: 'התוצאה', r1l: 'בלי הגנה', r1t: 'מהתושבים הצליחו לפתוח את הדף בזמן המתקפה',
+      r3l: 'פילטר DDoS רגיל', r3t: 'מהתושבים עברו. כולם חיכו 5 שניות, ו-221 תושבים נחסמו',
       r2l: 'עם CrisisShield', r2t: 'מהתושבים קיבלו את רשימת המקלטים, תוך כשנייה',
       rTag: 'אנחנו לא רק עוצרים מתקפות. אנחנו דואגים שכל תושב יגיע לרשימת המקלטים.',
       rFoot: 'נמדד באב־טיפוס שלנו: 1,500 תושבים מדומים ובוטנט של 360 כתובות IP.',
@@ -191,7 +210,7 @@
   let lang = 'en';
   try { if (localStorage.getItem('cs-lang') === 'he') lang = 'he'; } catch (e) { /* storage unavailable */ }
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let t = 0, playing = !reduce, last = performance.now();
+  let t = 0, playing = !reduce, last = performance.now(), speed = 1;
   let ents = [], flashes = [], costs = [], outcomes = [], acc = { res: 0, bot: 0, sus: 0 }, loadS = 0;
 
   const $ = id => document.getElementById(id);
@@ -227,11 +246,13 @@
     if (tt < 11) return { res: 1.5 };
     if (tt < 20) return { res: tt < 12.5 ? 1.5 + (tt - 11) / 1.5 * 12.5 : 14, siren: true };
     if (tt < 32) return { res: 10, bot: Math.min(36, (tt - 20) * 18), siren: true };
-    if (tt < 47) return { res: 10, bot: 36, sus: tt > 41 ? 3 : 0.7, siren: true, shield: true };
-    if (tt < 58) return { res: 6, bot: tt < 51 ? 24 : tt < 53 ? 24 * (53 - tt) / 2 : 0, sus: tt < 51 ? 1.2 : 0, siren: true, shield: true, iot: true };
+    if (tt < 46) return { res: 10, bot: 36, siren: true, generic: true };
+    if (tt < 61) return { res: 10, bot: 36, sus: tt > 55 ? 3 : 0.7, siren: true, shield: true };
+    if (tt < 72) return { res: 6, bot: tt < 65 ? 24 : tt < 67 ? 24 * (67 - tt) / 2 : 0, sus: tt < 65 ? 1.2 : 0, siren: true, shield: true, iot: true };
     return { res: 2, siren: true, shield: true };
   }
-  const shieldAmt = tt => (tt < 32 ? 0 : clamp(tt - 32, 0, 1));
+  const shieldAmt = tt => (tt < 46 ? 0 : clamp(tt - 46, 0, 1));
+  const genericAmt = tt => (tt < 32 || tt >= 46 ? 0 : Math.min(clamp(tt - 32, 0, 1), clamp((46 - tt) / 0.5, 0, 1)));
 
   function spawn(kind) {
     let sx, sy, speed, truth = kind;
@@ -239,7 +260,9 @@
     else if (kind === 'bot') { sx = CLOUD.x - 90 + Math.random() * 180; sy = CLOUD.y - 25 + Math.random() * 60; speed = 380 + Math.random() * 120; }
     else { sx = 60 + Math.random() * 260; sy = 320 + Math.random() * 110; speed = 280 + Math.random() * 60; truth = Math.random() < 0.5 ? 'bot' : 'res'; }
     const tx = SITE.x, ty = SITE.y + 80 + Math.random() * (SITE.h - 110);
-    ents.push({ kind, truth, sx, sy, tx, ty, x: sx, y: sy, d: Math.hypot(tx - sx, ty - sy), p: 0, speed, state: 'go', st: 0, ph: Math.random() * 6.28, shielded: false });
+    // ~15% of residents share a mobile-carrier IP with many others (CGNAT)
+    const shared = kind === 'res' && Math.random() < 0.15;
+    ents.push({ kind, truth, shared, sx, sy, tx, ty, x: sx, y: sy, d: Math.hypot(tx - sx, ty - sy), p: 0, speed, state: 'go', st: 0, ph: Math.random() * 6.28, shielded: false });
   }
   function retarget(e) { e.sx = e.x; e.sy = e.y; e.d = Math.hypot(e.tx - e.x, e.ty - e.y); e.p = 0; }
 
@@ -258,7 +281,7 @@
 
   // ---------- simulation step
   function step(dt) {
-    const c = cfg(t), sh = shieldAmt(t) > 0.6;
+    const c = cfg(t), sh = shieldAmt(t) > 0.6, gen = genericAmt(t) > 0.6;
     for (const k of ['res', 'bot', 'sus']) {
       acc[k] += (c[k] || 0) * dt;
       while (acc[k] >= 1) { acc[k] -= 1; spawn(k); }
@@ -279,8 +302,16 @@
           if (e.kind === 'bot') { e.state = 'blocked'; e.st = 0; flashes.push({ x: SHX, y: e.y, good: false, st: 0 }); }
           else if (e.kind === 'sus') { e.state = 'check'; e.st = 0; e.x = SHX - 14; }
           else flashes.push({ x: SHX, y: e.y, good: true, st: 0 });
+        } else if (gen && !e.shielded && e.sx < SHX && e.x >= SHX - 10) {
+          // regular filter: bots blocked, shared-IP residents rate-limited, everyone else waits 5 s
+          e.shielded = true;
+          if (e.kind === 'bot') { e.state = 'blocked'; e.st = 0; flashes.push({ x: SHX, y: e.y, good: false, st: 0 }); }
+          else if (e.shared) { e.state = 'blocked'; e.st = 0; outcomes.push({ t, ok: false }); flashes.push({ x: SHX, y: e.y, good: false, st: 0 }); }
+          else { e.state = 'wait'; e.st = 0; e.x = SHX - 16 - Math.random() * 46; }
         }
         if (e.state === 'go' && e.p >= 1) arrive(e);
+      } else if (e.state === 'wait' && e.st > GEN_WAIT) {
+        e.state = 'go'; e.st = 0; e.x = SHX + 4; retarget(e); flashes.push({ x: SHX, y: e.y, good: true, st: 0 });
       } else if (e.state === 'check' && e.st > 0.75) {
         if (e.truth === 'bot') { e.kind = 'bot'; e.state = 'blocked'; e.st = 0; flashes.push({ x: SHX, y: e.y, good: false, st: 0 }); }
         else { e.kind = 'res'; e.state = 'go'; e.st = 0; e.passed = true; retarget(e); flashes.push({ x: SHX, y: e.y, good: true, st: 0 }); }
@@ -374,7 +405,7 @@
 
     // IoT devices + hidden attack (distraction scene)
     if (sc === 'iot') {
-      const it = t - 47, fade = clamp(it / 0.6, 0, 1);
+      const it = t - 61, fade = clamp(it / 0.6, 0, 1);
       const hacked = it < 4, linked = it >= 4, restored = it >= 8;
       ctx.globalAlpha = fade;
       // attack line from cloud to devices
@@ -446,7 +477,8 @@
     }
     ctx.restore();
     // status pill + load bar
-    const status = overloaded ? [L.overloaded, '#3A1518', '#FF8A8A'] : sa > 0.6 ? [L.protected, '#12304A', '#BFE3FF'] : [L.online, '#123524', '#3DD68C'];
+    const ga = genericAmt(t);
+    const status = overloaded ? [L.overloaded, '#3A1518', '#FF8A8A'] : sa > 0.6 ? [L.protected, '#12304A', '#BFE3FF'] : ga > 0.6 ? [L.filtered, '#3A2C12', '#FFD9A0'] : [L.online, '#123524', '#3DD68C'];
     rr(SITE.x + SITE.w / 2 - 90, 524, 180, 32, 16); ctx.fillStyle = status[1]; ctx.fill();
     txt(status[0], SITE.x + SITE.w / 2, 541, 17, status[2], 'center', 700);
     const pct = Math.round(loadS / CAP * 100);
@@ -468,6 +500,22 @@
       txt('CrisisShield', SHX + 38, 130, 24, '#BFE3FF', 'left', 700);
       ctx.globalAlpha = 1;
     }
+    // regular DDoS filter wall
+    if (ga > 0) {
+      const top = 170, bot = 690, mid = (top + bot) / 2, half = (bot - top) / 2 * ga;
+      ctx.globalAlpha = ga;
+      ctx.fillStyle = '#5B6676'; ctx.fillRect(SHX - 7, mid - half, 14, half * 2);
+      ctx.strokeStyle = '#F5A845'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+      ctx.beginPath(); ctx.moveTo(SHX - 9, mid - half); ctx.lineTo(SHX - 9, mid + half); ctx.moveTo(SHX + 9, mid - half); ctx.lineTo(SHX + 9, mid + half); ctx.stroke();
+      ctx.setLineDash([]);
+      // funnel icon + labels
+      ctx.fillStyle = '#5B6676'; ctx.beginPath(); ctx.moveTo(SHX - 24, 108); ctx.lineTo(SHX + 24, 108); ctx.lineTo(SHX + 6, 130); ctx.lineTo(SHX + 6, 150); ctx.lineTo(SHX - 6, 144); ctx.lineTo(SHX - 6, 130); ctx.closePath(); ctx.fill();
+      txt(L.generic, SHX + 38, 122, 24, '#FFD9A0', 'left', 700);
+      rr(SHX + 38, 140, 230, 30, 15); ctx.fillStyle = '#3A2C12'; ctx.fill();
+      txt(L.wait, SHX + 153, 155, 16, '#FFD9A0', 'center', 700);
+      ctx.globalAlpha = 1;
+    }
+
     for (const f of flashes) {
       ctx.strokeStyle = f.good ? `rgba(61,214,140,${1 - f.st * 2})` : `rgba(255,92,92,${1 - f.st * 2})`; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(f.x, f.y, 10 + f.st * 40, -Math.PI / 2, Math.PI / 2); ctx.stroke();
@@ -480,6 +528,15 @@
       if (e.state === 'fail') a = 1 - e.st / 0.9;
       if (e.state === 'ok') a = 1 - e.st / 0.5;
       const col = e.state === 'blocked' ? '#7D8C9E' : null;
+      if (e.kind === 'res' && e.shared && t >= 32) {
+        ctx.globalAlpha = a; ctx.strokeStyle = '#B48CFF'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(e.x, e.y - 2, 15, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      if (e.state === 'wait') {
+        // countdown ring: how much of the 5-second wait is left
+        ctx.strokeStyle = '#F5A845'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(e.x, e.y - 2, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - e.st / GEN_WAIT)); ctx.stroke();
+      }
       if (e.kind === 'res') drawPerson(e.x, e.y, col || '#4DB2FF', a);
       else if (e.kind === 'bot') drawBot(e.x, e.y, col || '#F5A845', a);
       else drawSus(e.x, e.y, a);
@@ -495,11 +552,15 @@
     // legend (from the attack on)
     if (t >= 20 && sc !== 'result') {
       const items = [['res', L.resident], ['bot', L.bot]];
-      if (t >= 32) items.push(['sus', L.suspicious]);
-      let lx = 560;
+      if (t >= 32) items.push(['shared', L.shared]);
+      if (t >= 46) items.push(['sus', L.suspicious]);
+      let lx = items.length > 3 ? 420 : 560;
       ctx.globalAlpha = clamp(t - 20, 0, 1);
       for (const [k, label] of items) {
-        if (k === 'res') drawPerson(lx, 48, '#4DB2FF'); else if (k === 'bot') drawBot(lx, 50, '#F5A845'); else drawSus(lx, 46);
+        if (k === 'res') drawPerson(lx, 48, '#4DB2FF');
+        else if (k === 'bot') drawBot(lx, 50, '#F5A845');
+        else if (k === 'shared') { drawPerson(lx, 48, '#4DB2FF'); ctx.strokeStyle = '#B48CFF'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(lx, 46, 15, 0, Math.PI * 2); ctx.stroke(); }
+        else drawSus(lx, 46);
         ctx.globalAlpha = clamp(t - 20, 0, 1);
         ctx.font = '500 19px Rubik, Arial, sans-serif';
         const w = ctx.measureText(label).width;
@@ -528,7 +589,7 @@
     $('chip').dir = lang === 'he' ? 'rtl' : 'ltr';
     for (const id of ['titleCard', 'resultCard']) $(id).dir = lang === 'he' ? 'rtl' : 'ltr';
     $('tEyebrow').textContent = L.eyebrow; $('tSub').textContent = L.sub;
-    for (const k of ['rHead', 'r1l', 'r1t', 'r2l', 'r2t', 'rTag', 'rFoot']) $(k).textContent = L[k];
+    for (const k of ['rHead', 'r1l', 'r1t', 'r3l', 'r3t', 'r2l', 'r2t', 'rTag', 'rFoot']) $(k).textContent = L[k];
     $('langEn').classList.toggle('on', lang === 'en'); $('langHe').classList.toggle('on', lang === 'he');
     buildSceneButtons(); lastCap = null; updateUi();
   }
@@ -566,6 +627,18 @@
     const r = $('bar').getBoundingClientRect();
     reset(clamp((ev.clientX - r.left) / r.width, 0, 0.999) * TOTAL); updateUi();
   });
+  const speedBtns = [...document.querySelectorAll('[data-speed]')];
+  function setSpeed(v) {
+    speed = v;
+    speedBtns.forEach(b => b.classList.toggle('on', Number(b.dataset.speed) === v));
+  }
+  speedBtns.forEach(b => b.addEventListener('click', () => setSpeed(Number(b.dataset.speed))));
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 's' || ev.key === 'S') {
+      const vals = speedBtns.map(b => Number(b.dataset.speed));
+      setSpeed(vals[(vals.indexOf(speed) + 1) % vals.length]);
+    }
+  });
   document.addEventListener('keydown', ev => {
     if (ev.target.tagName === 'INPUT') return;
     if (ev.code === 'Space') { ev.preventDefault(); $('play').click(); }
@@ -577,8 +650,14 @@
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (playing && t < TOTAL) {
-      t = Math.min(TOTAL, t + dt);
-      step(dt);
+      // faster playback = more simulated time per frame, in small steps so the motion stays smooth
+      let left = dt * speed;
+      while (left > 0 && t < TOTAL) {
+        const d = Math.min(left, 0.025);
+        t = Math.min(TOTAL, t + d);
+        step(d);
+        left -= d;
+      }
       if (t >= TOTAL) playing = false;
       updateUi();
     }
