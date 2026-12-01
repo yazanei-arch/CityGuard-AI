@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CityGuard AI · Operations Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">◈</span>
+      <div>
+        <h1>CityGuard AI</h1>
+        <p>Smart city cyber defense · Detect → Assess → Contain → Recover</p>
+      </div>
+    </div>
+
+    <div class="controls" aria-label="Demo replay controls">
+      <label>Scenario
+        <select id="scenario"></select>
+      </label>
+      <label>Speed
+        <select id="speed">
+          <option value="1">1×</option>
+          <option value="2" selected>2×</option>
+          <option value="5">5×</option>
+          <option value="20">20×</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="auto-approve"> Auto-approve</label>
+      <button id="btn-start" class="primary">▶ Start demo</button>
+      <button id="btn-stop">■ Stop</button>
+      <button id="btn-reset">↺ Reset</button>
+    </div>
+
+    <div class="clock">
+      <span id="team3" class="link-badge" title="Team 3 Response service link">Team 3 · off</span>
+      <span id="conn" class="conn" title="Backend connection">●</span>
+      <div>
+        <div id="clock-time" class="clock-time">--:--:--</div>
+        <div id="clock-label" class="clock-label">idle</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="kpis" aria-label="Key indicators">
+    <article class="kpi kpi-main">
+      <h2>Functional continuity</h2>
+      <div class="kpi-value"><span id="kpi-continuity">100</span><small>%</small></div>
+      <div class="bar"><div id="kpi-continuity-bar" class="bar-fill"></div></div>
+    </article>
+    <article class="kpi">
+      <h2>Active incidents</h2>
+      <div class="kpi-value" id="kpi-incidents">0</div>
+      <p id="kpi-incidents-sub" class="kpi-sub">none</p>
+    </article>
+    <article class="kpi">
+      <h2>Assets affected</h2>
+      <div class="kpi-value" id="kpi-assets">0</div>
+      <p id="kpi-assets-sub" class="kpi-sub">all services online</p>
+    </article>
+    <article class="kpi">
+      <h2>Awaiting decision</h2>
+      <div class="kpi-value" id="kpi-pending">0</div>
+      <p id="kpi-pending-sub" class="kpi-sub">no approvals pending</p>
+    </article>
+  </section>
+
+  <main class="layout">
+    <section class="panel assets-panel" aria-labelledby="assets-title">
+      <div class="panel-head">
+        <h2 id="assets-title">City assets</h2>
+        <ul class="legend" aria-label="Status legend">
+          <li><i class="dot s-online"></i>online</li>
+          <li><i class="dot s-degraded"></i>degraded</li>
+          <li><i class="dot s-compromised"></i>compromised</li>
+          <li><i class="dot s-isolated"></i>isolated</li>
+          <li><i class="dot s-recovering"></i>recovering</li>
+        </ul>
+      </div>
+      <div id="zones"></div>
+    </section>
+
+    <aside class="side">
+      <section class="panel" aria-labelledby="incidents-title">
+        <div class="panel-head"><h2 id="incidents-title">Incidents</h2></div>
+        <div id="incidents" class="empty">No incidents yet.</div>
+      </section>
+      <section class="panel" aria-labelledby="chart-title">
+        <div class="panel-head">
+          <h2 id="chart-title">Continuity over time</h2>
+          <span class="panel-note">% of weighted city services delivered</span>
+        </div>
+        <div id="chart" class="chart" role="img" aria-label="Functional continuity over time">
+          <div class="empty">No data yet.</div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="timeline-title">
+        <div class="panel-head"><h2 id="timeline-title">Timeline</h2></div>
+        <ol id="timeline" class="timeline empty">Waiting for activity.</ol>
+      </section>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
