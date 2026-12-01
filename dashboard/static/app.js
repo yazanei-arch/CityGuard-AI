@@ -119,7 +119,102 @@ function renderAssets(state) {
   previousStatus = Object.fromEntries(state.assets.map((a) => [a.asset_id, a.status]));
 }
 
-function renderIncidentsBasic(state) {
+// ---------------------------------------------------------------- incidents
+const STAGE_STEPS = [
+  { label: "Detect", time: "detected" },
+  { label: "Assess", time: "assessed" },
+  { label: "Contain", time: "contained" },
+  { label: "Recover", time: "recovered" },
+];
+// Which tracker step is "in progress" for each lifecycle stage.
+const CURRENT_STEP = {
+  detected: 1, awaiting_approval: 2, approved: 2, contained: 3, recovering: 3, recovered: 4,
+};
+
+function fmtSeconds(seconds) {
+  if (seconds === null || seconds === undefined) return "—";
+  const s = Math.round(seconds);
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+}
+
+function stageTracker(incident) {
+  const current = CURRENT_STEP[incident.stage] ?? 0;
+  return `<div class="stages">${STAGE_STEPS.map((step, index) => {
+    const ts = incident.times[step.time];
+    const cls = ts ? "done" : index === current ? "current" : "";
+    let note = ts ? timeOf(ts) : index === current ? "in progress" : "";
+    if (!ts && index === 2 && incident.stage === "awaiting_approval") note = "needs approval";
+    if (!ts && index === 2 && incident.stage === "approved") note = "executing";
+    return `<div class="stage ${cls}"><b>${step.label}</b><span class="t">${esc(note)}</span></div>`;
+  }).join("")}</div>`;
+}
+
+function evidenceLine(evidence) {
+  const parts = Object.entries(evidence || {}).map(([key, value]) => {
+    const text = Array.isArray(value) ? value.join(", ") : value;
+    return `${esc(key.replaceAll("_", " "))}: <span>${esc(text)}</span>`;
+  });
+  return parts.length ? `<div class="evidence">${parts.join(" · ")}</div>` : "";
+}
+
+function recommendationList(incident) {
+  const actions = incident.recommendation?.actions || [];
+  if (!actions.length) {
+    return incident.stage === "detected"
+      ? `<div class="evidence">Waiting for a response recommendation…</div>` : "";
+  }
+  return `<ul class="actions-list">${actions.map((a) => `
+    <li>
+      <div class="act"><code>${esc(a.asset_id)}</code> ${esc(a.action)}</div>
+      ${a.trade_off ? `<div class="trade">${esc(a.trade_off)}</div>` : ""}
+    </li>`).join("")}</ul>`;
+}
+
+function incidentButtons(incident, replayRunning) {
+  const id = esc(incident.incident_id);
+  if (incident.stage === "detected" || incident.stage === "awaiting_approval") {
+    const label = incident.recommendation ? "✔ Approve containment" : "✔ Approve (no recommendation yet)";
+    return `<div class="inc-buttons"><button class="primary" data-action="approve" data-id="${id}">${label}</button></div>`;
+  }
+  if (replayRunning || incident.stage === "recovered") return "";
+  // Live mode: the operator (or Team 3) reports progress manually.
+  const next = {
+    approved: ["contain", "Mark contained"],
+    contained: ["recover/start", "Start recovery"],
+    recovering: ["recover/complete", "Mark recovered"],
+  }[incident.stage];
+  return next
+    ? `<div class="inc-buttons"><button data-action="${next[0]}" data-id="${id}">${next[1]}</button></div>`
+    : "";
+}
+
+function incidentCard(incident, state) {
+  const replay = state.replay;
+  const waiting = replay?.waiting_for_approval === incident.incident_id;
+  const m = incident.metrics;
+  const confidence = incident.confidence != null ? ` · ${Math.round(incident.confidence * 100)}% confidence` : "";
+  return `
+    <article class="incident sev-border-${esc(incident.severity)}${waiting ? " waiting" : ""}${incident.stage === "recovered" ? " done" : ""}">
+      <div class="inc-head">
+        <div>
+          <div class="inc-id">${esc(incident.incident_id)}</div>
+          <div class="inc-type">${esc(incident.attack_type.replaceAll("_", " "))}${esc(confidence)}</div>
+        </div>
+        <span class="pill sev-border-${esc(incident.severity)}">${esc(incident.severity)}</span>
+      </div>
+      <div class="inc-assets">${incident.assets.map((a) => `<code>${esc(a)}</code>`).join("")}</div>
+      ${stageTracker(incident)}
+      <div class="metrics">
+        <span>Detect <b>${fmtSeconds(m.time_to_detect)}</b></span>
+        <span>Contain <b>${fmtSeconds(m.time_to_contain)}</b></span>
+        <span>Recover <b>${fmtSeconds(m.time_to_recover)}</b></span>
+      </div>
+      ${incident.stage === "recovered" ? "" : evidenceLine(incident.evidence) + recommendationList(incident)}
+      ${incidentButtons(incident, Boolean(replay?.running))}
+    </article>`;
+}
+
+function renderIncidents(state) {
   const el = $("incidents");
   if (!state.incidents.length) {
     el.className = "empty";
@@ -127,9 +222,104 @@ function renderIncidentsBasic(state) {
     return;
   }
   el.className = "";
-  el.innerHTML = state.incidents.map((i) => `
-    <div class="tl-title"><span class="tl-sev sev-${esc(i.severity)}"></span>
-      <b>${esc(i.incident_id)}</b> · ${esc(i.attack_type)} · ${esc(i.stage)}</div>`).join("");
+  el.innerHTML = state.incidents.map((i) => incidentCard(i, state)).join("");
+}
+
+async function onIncidentAction(event) {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const { action, id } = button.dataset;
+  button.disabled = true;
+  try {
+    const body = action === "approve" ? JSON.stringify({ operator: "duty officer" }) : undefined;
+    const result = await api(`/api/incidents/${encodeURIComponent(id)}/${action}`, { method: "POST", body });
+    toast(`${id}: ${result.stage.replaceAll("_", " ")}`);
+    lastVersion = -1;
+  } catch (error) {
+    toast(error.message, true);
+    button.disabled = false;
+  }
+}
+
+// ---------------------------------------------------------------- chart
+function chartPoints(history) {
+  // Several updates can share a timestamp; keep the last score per second.
+  const byTime = new Map();
+  for (const point of history) byTime.set(point.timestamp, point.score);
+  return [...byTime].map(([timestamp, score]) => ({ t: Date.parse(timestamp), timestamp, score }));
+}
+
+function renderChart(state) {
+  const el = $("chart");
+  const points = chartPoints(state.continuity_history);
+  if (points.length < 2) {
+    el.innerHTML = `<div class="empty">No data yet.</div>`;
+    return;
+  }
+  const width = el.clientWidth || 400;
+  const height = el.clientHeight || 170;
+  const pad = { top: 10, right: 44, bottom: 20, left: 30 };
+  const t0 = points[0].t;
+  const t1 = Math.max(points[points.length - 1].t, t0 + 1000);
+  const x = (t) => pad.left + ((t - t0) / (t1 - t0)) * (width - pad.left - pad.right);
+  const y = (s) => pad.top + (1 - s / 100) * (height - pad.top - pad.bottom);
+
+  // Step line: the score holds until the next change.
+  let path = `M${x(points[0].t)},${y(points[0].score)}`;
+  for (let i = 1; i < points.length; i++) {
+    path += ` H${x(points[i].t)} V${y(points[i].score)}`;
+  }
+  const area = `${path} V${y(0)} H${x(points[0].t)} Z`;
+  const last = points[points.length - 1];
+
+  const grid = [0, 50, 100].map((v) => `
+    <line class="grid" x1="${pad.left}" x2="${width - pad.right}" y1="${y(v)}" y2="${y(v)}"></line>
+    <text class="axis-label" x="${pad.left - 6}" y="${y(v) + 3}" text-anchor="end">${v}</text>`).join("");
+  const thresholds = [90, 70].map((v) => `
+    <line class="threshold" x1="${pad.left}" x2="${width - pad.right}" y1="${y(v)}" y2="${y(v)}"></line>`).join("");
+  const timeLabels = `
+    <text class="axis-label" x="${pad.left}" y="${height - 4}">${esc(timeOf(points[0].timestamp))}</text>
+    <text class="axis-label" x="${width - pad.right}" y="${height - 4}" text-anchor="end">${esc(timeOf(last.timestamp))}</text>`;
+
+  el.innerHTML = `
+    <svg viewBox="0 0 ${width} ${height}" aria-hidden="true">
+      ${grid}${thresholds}
+      <path class="area" d="${area}"></path>
+      <path class="series" d="${path}"></path>
+      <circle class="end-dot" cx="${x(last.t)}" cy="${y(last.score)}" r="4"></circle>
+      <text class="end-label" x="${x(last.t) + 8}" y="${y(last.score) + 4}">${last.score}%</text>
+      ${timeLabels}
+      <line class="crosshair" y1="${pad.top}" y2="${y(0)}" visibility="hidden"></line>
+      <circle class="hover-dot" r="4" visibility="hidden"></circle>
+      <rect class="hit" x="${pad.left}" y="0" width="${width - pad.left - pad.right}" height="${height}" fill="transparent"></rect>
+    </svg>
+    <div class="chart-tip" hidden></div>`;
+
+  const svg = el.querySelector("svg");
+  const cross = svg.querySelector(".crosshair");
+  const dot = svg.querySelector(".hover-dot");
+  const tip = el.querySelector(".chart-tip");
+  const hit = svg.querySelector(".hit");
+  hit.addEventListener("mousemove", (ev) => {
+    const bounds = svg.getBoundingClientRect();
+    const px = ev.clientX - bounds.left;
+    const t = t0 + ((px - pad.left) / (width - pad.left - pad.right)) * (t1 - t0);
+    let point = points[0];
+    for (const p of points) if (p.t <= t) point = p;   // value in effect at that time
+    const cx = Math.min(Math.max(px, pad.left), width - pad.right);
+    cross.setAttribute("x1", cx); cross.setAttribute("x2", cx);
+    dot.setAttribute("cx", cx); dot.setAttribute("cy", y(point.score));
+    cross.setAttribute("visibility", "visible"); dot.setAttribute("visibility", "visible");
+    tip.hidden = false;
+    tip.style.left = `${cx}px`;
+    tip.style.top = `${y(point.score)}px`;
+    tip.innerHTML = `<b>${point.score}%</b><span>${esc(timeOf(point.timestamp))}</span>`;
+  });
+  hit.addEventListener("mouseleave", () => {
+    cross.setAttribute("visibility", "hidden");
+    dot.setAttribute("visibility", "hidden");
+    tip.hidden = true;
+  });
 }
 
 function renderTimeline(state) {
@@ -164,19 +354,25 @@ function renderClock(state) {
   }
 }
 
-// Hooks for later features (incident cards, charts) can replace these.
-const renderers = [renderKpis, renderAssets, renderIncidentsBasic, renderTimeline];
+const renderers = [renderKpis, renderAssets, renderIncidents, renderChart, renderTimeline];
+let latestState = null;
 
 function render(state) {
+  latestState = state;
   for (const fn of renderers) fn(state);
 }
+
+window.addEventListener("resize", () => latestState && renderChart(latestState));
 
 // ---------------------------------------------------------------- polling
 async function poll() {
   try {
     const state = await api("/api/state");
     $("conn").className = "conn ok";
-    const replayKey = JSON.stringify(state.replay);
+    // Ignore the ticking scenario clock here: re-rendering every second would
+    // rebuild the buttons under the operator's cursor and swallow clicks.
+    const { scenario_time: _tick, ...replayStable } = state.replay || {};
+    const replayKey = JSON.stringify(replayStable);
     if (state.version !== lastVersion || replayKey !== lastReplayKey) {
       lastVersion = state.version;
       lastReplayKey = replayKey;
@@ -204,6 +400,7 @@ async function loadScenarios() {
 }
 
 function bindControls() {
+  $("incidents").addEventListener("click", onIncidentAction);
   $("btn-start").addEventListener("click", async () => {
     try {
       await api("/api/replay/start", {
