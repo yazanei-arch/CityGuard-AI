@@ -1,0 +1,35 @@
+[
+  {
+    "incident_id": "INC-FAULT-01",
+    "timestamp": "2026-12-01T09:30:00+02:00",
+    "classification": "camera-fault",
+    "severity": "low",
+    "affected_assets": ["CAM-01"],
+    "affected_services": ["video_monitoring"],
+    "evidence": ["packet_loss", "heartbeat_timeout"],
+    "suspected_origin": null,
+    "service_status": {"video_monitoring": "degraded"}
+  },
+  {
+    "incident_id": "INC-001",
+    "timestamp": "2026-12-01T10:00:00+02:00",
+    "classification": "suspected_cyber",
+    "severity": "high",
+    "affected_assets": ["CAM-01"],
+    "affected_services": ["video_monitoring"],
+    "evidence": ["stream_lost", "config_change_denied"],
+    "suspected_origin": null,
+    "service_status": {"video_monitoring": "degraded"}
+  },
+  {
+    "incident_id": "INC-MULTI-01",
+    "timestamp": "2026-12-01T10:15:00+02:00",
+    "classification": "multi-service",
+    "severity": "critical",
+    "affected_assets": ["TRAFFIC-CTRL-01", "CAM-01"],
+    "affected_services": ["traffic_control", "video_monitoring"],
+    "evidence": ["shared_vlan_spike", "unauthorized_modbus_command"],
+    "suspected_origin": "10.24.8.14",
+    "service_status": {"traffic_control": "degraded", "video_monitoring": "down"}
+  }
+]

@@ -1,10 +1,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import List, Optional, Dict, Any
-from engine import evaluate_incident, execute_containment, execute_recovery, get_system_status
+from models import IncidentInput, OperatorActionInput
+from engine import ResponseRecoveryEngine
 
-app = FastAPI(title="CityGuard AI - Team 3 Response & Recovery")
+app = FastAPI(title="CityGuard AI - Team 3: Response & Recovery Engine")
 
 app.add_middleware(
     CORSMiddleware,
@@ -13,40 +12,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-class IncidentRequest(BaseModel):
-    incident_id: str
-    timestamp: Optional[str] = None
-    classification: Optional[str] = "suspected_cyber"
-    severity: Optional[str] = "high"
-    affected_assets: List[str] = []
-    affected_services: Optional[List[str]] = []
-    evidence: Optional[List[str]] = []
-    suspected_origin: Optional[str] = None
-    service_status: Optional[Dict[str, Any]] = {}
-
-class ActionRequest(BaseModel):
-    asset_ids: List[str]
-    incident_id: Optional[str] = None
+engine = ResponseRecoveryEngine()
 
 @app.get("/health")
-def health_check():
-    return {"status": "ok", "team": "Response & Recovery"}
+def health():
+    return {"status": "ok", "module": "response_and_recovery"}
 
 @app.get("/api/response/status")
-def status():
-    return get_system_status()
+def get_status():
+    return engine.get_status()
 
 @app.post("/api/response/evaluate")
-def evaluate(incident: IncidentRequest):
-    return evaluate_incident(incident.model_dump())
+def evaluate_incident(incident: IncidentInput):
+    return engine.evaluate_incident(incident.model_dump())
 
 @app.post("/api/response/contain")
-def contain(req: ActionRequest):
-    return execute_containment(req.asset_ids, req.incident_id)
+def contain_incident(action: OperatorActionInput):
+    return engine.approve_and_contain(action.incident_id, action.asset_ids, action.approved_by)
 
 @app.post("/api/response/recover")
-def recover(req: ActionRequest):
-    return execute_recovery(req.asset_ids, req.incident_id)
+def recover_incident(action: OperatorActionInput):
+    return engine.recover_and_close(action.incident_id, action.asset_ids, action.approved_by)
 
 if __name__ == "__main__":
     import uvicorn

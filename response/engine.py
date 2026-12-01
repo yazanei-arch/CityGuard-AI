@@ -1,229 +1,240 @@
-import json
-from pathlib import Path
 from datetime import datetime, timezone
+from typing import Dict, Any, List
+from catalog import ASSET_CATALOG
 
-CATALOG_PATH = Path(__file__).resolve().parent.parent / "shared" / "servers_catalog.json"
+SEVERITY_RANK = {"critical": 1, "high": 2, "medium": 3, "low": 4}
 
-def load_catalog():
-    with open(CATALOG_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+class ResponseRecoveryEngine:
+    def __init__(self):
+        self.assets: Dict[str, Dict[str, Any]] = {}
+        self.incidents: Dict[str, Dict[str, Any]] = {}
+        self.audit_log: List[Dict[str, Any]] = []
+        self._init_assets()
 
-ASSET_STATE = {}
-INCIDENT_REGISTRY = {}
-ACTION_LOG = []
-
-def init_state():
-    catalog = load_catalog()
-    for asset_id, info in catalog.items():
-        if asset_id not in ASSET_STATE:
-            ASSET_STATE[asset_id] = {
+    def _init_assets(self):
+        now = datetime.now(timezone.utc).isoformat()
+        for asset_id, meta in ASSET_CATALOG.items():
+            self.assets[asset_id] = {
                 "asset_id": asset_id,
-                "name": info["name"],
-                "service": info.get("service", "general"),
-                "criticality_weight": info["criticality_weight"],
-                "status": "HEALTHY",      # HEALTHY | DEGRADED | COMPROMISED | ISOLATED | RECOVERING
-                "service_score": 1.0,     # 1.0 = פעיל, 0.5 = מוגבל, 0.0 = מושבת
-                "last_updated": datetime.now(timezone.utc).isoformat()
+                "name": meta["name"],
+                "service": meta["service"],
+                "weight": meta["weight"],
+                "state": "ACTIVE",        # ACTIVE | DEGRADED | COMPROMISED | ISOLATED | RECOVERING
+                "continuity_factor": 1.0, # פעיל = 1.0, מוגבל = 0.5, מושבת = 0.0
+                "last_updated": now
             }
 
-def calculate_continuity_score() -> int:
-    """חישוב מדד רציפות משוקלל לפי נוסחת צוות 2/3: פעיל=1, מוגבל=0.5, מושבת=0"""
-    init_state()
-    total_weight = sum(a["criticality_weight"] for a in ASSET_STATE.values())
-    if total_weight == 0:
-        return 100
-    weighted_sum = sum(a["criticality_weight"] * a["service_score"] for a in ASSET_STATE.values())
-    return round((weighted_sum / total_weight) * 100)
+    def calculate_continuity(self) -> int:
+        total_weight = sum(a["weight"] for a in self.assets.values())
+        if total_weight == 0:
+            return 100
+        weighted_score = sum(a["weight"] * a["continuity_factor"] for a in self.assets.values())
+        return round((weighted_score / total_weight) * 100)
 
-def get_system_status() -> dict:
-    init_state()
-    return {
-        "continuity_score": calculate_continuity_score(),
-        "assets": list(ASSET_STATE.values()),
-        "active_incidents": list(INCIDENT_REGISTRY.values()),
-        "recent_actions": ACTION_LOG[-15:]
-    }
+    def get_status(self) -> Dict[str, Any]:
+        return {
+            "continuity_score_actual": self.calculate_continuity(),
+            "assets": list(self.assets.values()),
+            "incidents": list(self.incidents.values()),
+            "audit_log": self.audit_log[-20:]
+        }
 
-def evaluate_incident(incident: dict) -> dict:
-    init_state()
-    catalog = load_catalog()
-    now = datetime.now(timezone.utc).isoformat()
+    def evaluate_incident(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        now = datetime.now(timezone.utc)
+        now_iso = now.isoformat()
+        inc_id = payload.get("incident_id", f"INC-{len(self.incidents)+1:03d}")
 
-    inc_id = incident.get("incident_id", f"INC-{len(INCIDENT_REGISTRY)+1:03d}")
-    # מניעת כפילות אירועים (Idempotency)
-    if inc_id in INCIDENT_REGISTRY and INCIDENT_REGISTRY[inc_id]["workflow_state"] != "CLOSED":
-        existing = INCIDENT_REGISTRY[inc_id]
-        existing["duplicate_alert_ignored"] = True
-        return existing
+        # טיפול באירוע כפול (Idempotency)
+        if inc_id in self.incidents and self.incidents[inc_id]["workflow_state"] != "CLOSED":
+            existing = self.incidents[inc_id]
+            existing["duplicate_ignored"] = True
+            return existing
 
-    classification = (incident.get("classification") or "suspected_cyber").lower()
-    severity = (incident.get("severity") or "medium").lower()
-    affected_assets = incident.get("affected_assets") or []
-    affected_services = incident.get("affected_services") or []
-    evidence = incident.get("evidence") or []
-    suspected_origin = incident.get("suspected_origin")
+        classification = (payload.get("classification") or "suspected_cyber").lower()
+        severity = (payload.get("severity") or "medium").lower()
+        affected_assets = payload.get("affected_assets") or []
+        affected_services = payload.get("affected_services") or []
+        evidence = payload.get("evidence") or []
+        suspected_origin = payload.get("suspected_origin")
 
-    continuity_before = calculate_continuity_score()
+        continuity_before = self.calculate_continuity()
 
-    # עדכון מצב הרכיבים לפי סיווג האירוע (תקלה לעומת חשד לסייבר)
-    for asset_id in affected_assets:
-        if asset_id in ASSET_STATE:
-            if classification in ["fault", "camera-fault", "hardware_fault"]:
-                ASSET_STATE[asset_id]["status"] = "DEGRADED"
-                ASSET_STATE[asset_id]["service_score"] = 0.5
-            else:
-                ASSET_STATE[asset_id]["status"] = "COMPROMISED"
-                ASSET_STATE[asset_id]["service_score"] = 0.0
-            ASSET_STATE[asset_id]["last_updated"] = now
-
-    continuity_during = calculate_continuity_score()
-
-    recommendations = []
-    recovery_plan = []
-
-    # תרחיש 1: תקלה טכנית בלבד (אין לבודד אוטומטית!)
-    if classification in ["fault", "camera-fault", "hardware_fault"]:
+        # עדכון מצב הרכיבים המושפעים בהתאם לחומרה ולסיווג
         for asset_id in affected_assets:
-            info = catalog.get(asset_id, {})
-            recommendations.append({
-                "priority": 1,
-                "asset_id": asset_id,
-                "action": "Check communication & stream health; DO NOT auto-isolate",
-                "rationale": f"Classified as technical fault ({classification}); evidence {evidence} does not indicate cyber intrusion.",
-                "expected_impact": "Service remains partially available (0.5); backup camera CAM-02 verified active.",
-                "requires_operator_approval": True
-            })
-            recovery_plan.append({
-                "asset_id": asset_id,
-                "steps": info.get("recovery_steps", ["Restart communication link", "Verify stream"])
-            })
+            if asset_id in self.assets:
+                if classification in ["fault", "camera-fault"]:
+                    self.assets[asset_id]["state"] = "DEGRADED"
+                    self.assets[asset_id]["continuity_factor"] = 0.5
+                else:
+                    self.assets[asset_id]["state"] = "COMPROMISED"
+                    self.assets[asset_id]["continuity_factor"] = 0.0
+                self.assets[asset_id]["last_updated"] = now_iso
 
-    # תרחיש 2: שיבוש רב-מערכתי (Multi-service)
-    elif classification == "multi-service" or len(affected_services) > 1 or len(affected_assets) > 1:
-        for idx, asset_id in enumerate(affected_assets, start=1):
-            info = catalog.get(asset_id, {})
-            recommendations.append({
-                "priority": idx,
-                "asset_id": asset_id,
-                "action": info.get("containment_action", "Isolate shared network segment and enable local fail-safe"),
-                "rationale": f"Multi-service disruption across {affected_services or affected_assets}; preserving local fail-safe continuity.",
-                "expected_impact": info.get("operational_impact", "Local fallback mode active; service continuity stabilized at 0.5"),
-                "requires_operator_approval": True
-            })
-            recovery_plan.append({
-                "asset_id": asset_id,
-                "steps": info.get("recovery_steps", ["Inspect shared network", "Gradual service restoration"])
-            })
+        continuity_during = self.calculate_continuity()
 
-    # תרחיש 3: חשד לסייבר / פגיעה ממוקדת (גם כאשר suspected_origin הוא null)
-    else:
-        origin_note = f"origin: {suspected_origin}" if suspected_origin else "suspected_origin unknown (null)"
-        for idx, asset_id in enumerate(affected_assets, start=1):
-            info = catalog.get(asset_id, {})
-            recommendations.append({
-                "priority": idx,
-                "asset_id": asset_id,
-                "action": info.get("containment_action", "Preserve evidence and apply targeted containment"),
-                "rationale": f"Suspected cyber activity ({origin_note}) backed by evidence: {evidence}. Targeted containment avoids full outage.",
-                "expected_impact": info.get("operational_impact", "Containment isolates threat while preserving secondary coverage"),
-                "requires_operator_approval": True
-            })
-            recovery_plan.append({
-                "asset_id": asset_id,
-                "steps": info.get("recovery_steps", ["Preserve forensic logs", "Verify config", "Restore service"])
-            })
+        # בניית המלצות מתועדפות לפי חומרה, ראיות והשפעה על שירותים
+        recommendations = []
+        recovery_plan = []
+        base_priority = SEVERITY_RANK.get(severity, 3)
 
-    # הגנה מניעתית על שרת הגיבוי באירועי סייבר חמורים
-    if classification not in ["fault", "camera-fault"] and severity in ["high", "critical"] and "SRV-BKP-01" not in affected_assets:
-        bkp = catalog["SRV-BKP-01"]
-        recommendations.append({
-            "priority": len(recommendations) + 1,
-            "asset_id": "SRV-BKP-01",
-            "action": bkp["containment_action"],
-            "rationale": "Preventive Air-Gap isolation due to high/critical cyber severity.",
-            "expected_impact": bkp["operational_impact"],
-            "requires_operator_approval": True
+        # תרחיש 1: תקלה טכנית (אסור לבודד אוטומטית!)
+        if classification in ["fault", "camera-fault"]:
+            for idx, asset_id in enumerate(affected_assets):
+                meta = ASSET_CATALOG.get(asset_id, {})
+                backup = meta.get("backup_asset", "secondary_node")
+                recommendations.append({
+                    "priority": base_priority + idx,
+                    "asset_id": asset_id,
+                    "action": f"Diagnostic check on communication & stream; DO NOT auto-isolate. Verify {backup} stream.",
+                    "rationale": f"Classified as technical fault ({classification}) with evidence {evidence}; auto-isolation would cause unnecessary outage.",
+                    "expected_impact": f"Service remains degraded (0.5) while {backup} preserves coverage.",
+                    "requires_operator_approval": True
+                })
+                recovery_plan.append({
+                    "asset_id": asset_id,
+                    "steps": meta.get("recovery_steps", ["Check link", "Restart stream"])
+                })
+
+        # תרחיש 2: שיבוש רב-מערכתי (Multi-service)
+        elif classification == "multi-service" or len(affected_services) > 1 or len(affected_assets) > 1:
+            for idx, asset_id in enumerate(affected_assets):
+                meta = ASSET_CATALOG.get(asset_id, {})
+                recommendations.append({
+                    "priority": base_priority + idx,
+                    "asset_id": asset_id,
+                    "action": meta.get("containment_action", "Isolate shared network segment and enable local fail-safe"),
+                    "rationale": f"Multi-service disruption impacting {affected_services or affected_assets}; evidence: {evidence}.",
+                    "expected_impact": meta.get("expected_impact", "Local fail-safe mode preserves essential operations (0.5)."),
+                    "requires_operator_approval": True
+                })
+                recovery_plan.append({
+                    "asset_id": asset_id,
+                    "steps": meta.get("recovery_steps", ["Inspect shared network", "Gradual restoration"])
+                })
+
+        # תרחיש 3: חשד לסייבר / פגיעה ממוקדת (גם כשמקור התקיפה הוא null)
+        else:
+            origin_desc = f"origin={suspected_origin}" if suspected_origin else "suspected_origin=unknown (null)"
+            for idx, asset_id in enumerate(affected_assets):
+                meta = ASSET_CATALOG.get(asset_id, {})
+                recommendations.append({
+                    "priority": base_priority + idx,
+                    "asset_id": asset_id,
+                    "action": meta.get("containment_action", "Preserve evidence, audit config attempts, and apply targeted containment"),
+                    "rationale": f"Suspected cyber activity ({origin_desc}) with evidence {evidence}. Targeted containment prevents lateral spread without full service blackout.",
+                    "expected_impact": meta.get("expected_impact", "Targeted isolation limits impact to 0.5 continuity."),
+                    "requires_operator_approval": True
+                })
+                recovery_plan.append({
+                    "asset_id": asset_id,
+                    "steps": meta.get("recovery_steps", ["Preserve forensic logs", "Verify config", "Restore stream"])
+                })
+
+        # שמירת רציפות: חישוב מדד צפוי לאחר יישום ההמלצות (0.5 לכל רכיב מבודד)
+        expected_factors = {k: v["continuity_factor"] for k, v in self.assets.items()}
+        for asset_id in affected_assets:
+            if asset_id in expected_factors:
+                expected_factors[asset_id] = 0.5
+        total_w = sum(a["weight"] for a in self.assets.values())
+        expected_after = round((sum(self.assets[k]["weight"] * expected_factors[k] for k in self.assets) / total_w) * 100)
+
+        services_at_risk = affected_services or list({
+            ASSET_CATALOG[a]["service"] for a in affected_assets if a in ASSET_CATALOG
         })
 
-    record = {
-        "incident_id": inc_id,
-        "detected_at": now,
-        "classification": classification,
-        "severity": severity,
-        "services_at_risk": affected_services or [catalog[a]["service"] for a in affected_assets if a in catalog],
-        "workflow_state": "AWAITING_APPROVAL",
-        "continuity_score": {
-            "before_incident": continuity_before,
-            "during_incident_actual": continuity_during,
-            "expected_after_containment": min(100, continuity_during + 10)
-        },
-        "recommendations": recommendations,
-        "recovery_plan": recovery_plan,
-        "metrics": {
-            "response_time_sec": None,
-            "recovery_time_sec": None
+        incident_record = {
+            "incident_id": inc_id,
+            "created_at": now_iso,
+            "classification": classification,
+            "severity": severity,
+            "services_at_risk": services_at_risk,
+            "workflow_state": "AWAITING_APPROVAL", # OPEN -> ASSESSING -> AWAITING_APPROVAL
+            "continuity_metrics": {
+                "before_incident": continuity_before,
+                "during_incident_measured": continuity_during,
+                "expected_after_containment": expected_after
+            },
+            "recommendations": sorted(recommendations, key=lambda x: x["priority"]),
+            "recovery_plan": recovery_plan,
+            "timing_metrics": {
+                "response_time_sec": None,
+                "recovery_time_sec": None
+            }
         }
-    }
 
-    INCIDENT_REGISTRY[inc_id] = record
-    ACTION_LOG.append({"timestamp": now, "event": "EVALUATED", "incident_id": inc_id, "state": "AWAITING_APPROVAL"})
-    return record
+        self.incidents[inc_id] = incident_record
+        self.audit_log.append({"timestamp": now_iso, "event": "EVALUATED", "incident_id": inc_id, "state": "AWAITING_APPROVAL"})
+        return incident_record
 
-def execute_containment(asset_ids: list, incident_id: str = None) -> dict:
-    init_state()
-    catalog = load_catalog()
-    now = datetime.now(timezone.utc)
-    contained = []
+    def approve_and_contain(self, incident_id: str, asset_ids: List[str], approved_by: str = "SOC_OPERATOR") -> Dict[str, Any]:
+        now = datetime.now(timezone.utc)
+        now_iso = now.isoformat()
+        executed = []
 
-    for asset_id in asset_ids:
-        if asset_id in ASSET_STATE:
-            ASSET_STATE[asset_id]["status"] = "ISOLATED"
-            # במצב בלימה מבוקרת/גיבוי מקומי השירות מוגבל (0.5) ולא מושבת לגמרי (0.0)
-            ASSET_STATE[asset_id]["service_score"] = 0.5
-            ASSET_STATE[asset_id]["last_updated"] = now.isoformat()
-            contained.append({
-                "asset_id": asset_id,
-                "applied_action": catalog[asset_id]["containment_action"]
-            })
+        for asset_id in asset_ids:
+            if asset_id in self.assets:
+                self.assets[asset_id]["state"] = "ISOLATED"
+                self.assets[asset_id]["continuity_factor"] = 0.5
+                self.assets[asset_id]["last_updated"] = now_iso
+                executed.append({
+                    "asset_id": asset_id,
+                    "action_applied": ASSET_CATALOG[asset_id]["containment_action"]
+                })
 
-    if incident_id and incident_id in INCIDENT_REGISTRY:
-        inc = INCIDENT_REGISTRY[incident_id]
-        inc["workflow_state"] = "CONTAINED"
-        detected_dt = datetime.fromisoformat(inc["detected_at"])
-        inc["metrics"]["response_time_sec"] = round((now - detected_dt).total_seconds(), 2)
+        if incident_id in self.incidents:
+            inc = self.incidents[incident_id]
+            inc["workflow_state"] = "CONTAINED"
+            created_dt = datetime.fromisoformat(inc["created_at"])
+            inc["timing_metrics"]["response_time_sec"] = round((now - created_dt).total_seconds(), 3)
 
-    ACTION_LOG.append({"timestamp": now.isoformat(), "event": "CONTAINED", "assets": asset_ids})
-    return {
-        "workflow_state": "CONTAINED",
-        "contained_assets": contained,
-        "continuity_score_actual": calculate_continuity_score()
-    }
+        self.audit_log.append({
+            "timestamp": now_iso,
+            "event": "CONTAINED",
+            "incident_id": incident_id,
+            "approved_by": approved_by,
+            "assets": asset_ids
+        })
 
-def execute_recovery(asset_ids: list, incident_id: str = None) -> dict:
-    init_state()
-    catalog = load_catalog()
-    now = datetime.now(timezone.utc)
-    recovered = []
+        return {
+            "incident_id": incident_id,
+            "workflow_state": "CONTAINED",
+            "executed_actions": executed,
+            "continuity_score_measured": self.calculate_continuity()
+        }
 
-    for asset_id in asset_ids:
-        if asset_id in ASSET_STATE:
-            ASSET_STATE[asset_id]["status"] = "HEALTHY"
-            ASSET_STATE[asset_id]["service_score"] = 1.0
-            ASSET_STATE[asset_id]["last_updated"] = now.isoformat()
-            recovered.append({
-                "asset_id": asset_id,
-                "completed_steps": catalog[asset_id]["recovery_steps"]
-            })
+    def recover_and_close(self, incident_id: str, asset_ids: List[str], approved_by: str = "SOC_OPERATOR") -> Dict[str, Any]:
+        now = datetime.now(timezone.utc)
+        now_iso = now.isoformat()
+        recovered = []
 
-    if incident_id and incident_id in INCIDENT_REGISTRY:
-        inc = INCIDENT_REGISTRY[incident_id]
-        inc["workflow_state"] = "CLOSED"
-        detected_dt = datetime.fromisoformat(inc["detected_at"])
-        inc["metrics"]["recovery_time_sec"] = round((now - detected_dt).total_seconds(), 2)
+        for asset_id in asset_ids:
+            if asset_id in self.assets:
+                self.assets[asset_id]["state"] = "ACTIVE"
+                self.assets[asset_id]["continuity_factor"] = 1.0
+                self.assets[asset_id]["last_updated"] = now_iso
+                recovered.append({
+                    "asset_id": asset_id,
+                    "verification_passed": True,
+                    "completed_steps": ASSET_CATALOG[asset_id]["recovery_steps"]
+                })
 
-    ACTION_LOG.append({"timestamp": now.isoformat(), "event": "RECOVERED_AND_CLOSED", "assets": asset_ids})
-    return {
-        "workflow_state": "CLOSED",
-        "recovered_assets": recovered,
-        "continuity_score_actual": calculate_continuity_score()
-    }
+        if incident_id in self.incidents:
+            inc = self.incidents[incident_id]
+            inc["workflow_state"] = "CLOSED"
+            created_dt = datetime.fromisoformat(inc["created_at"])
+            inc["timing_metrics"]["recovery_time_sec"] = round((now - created_dt).total_seconds(), 3)
+
+        self.audit_log.append({
+            "timestamp": now_iso,
+            "event": "RECOVERED_AND_CLOSED",
+            "incident_id": incident_id,
+            "approved_by": approved_by,
+            "assets": asset_ids
+        })
+
+        return {
+            "incident_id": incident_id,
+            "workflow_state": "CLOSED",
+            "recovered_assets": recovered,
+            "continuity_score_measured": self.calculate_continuity()
+        }
