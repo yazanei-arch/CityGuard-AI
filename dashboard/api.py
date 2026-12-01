@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from dashboard.integrations import IntegrationError, ResponseClient
 from dashboard.replay import DEFAULT_SCENARIO, ReplayRunner, scenario_names
 from dashboard.state import DashboardState
 
@@ -36,6 +37,8 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 state = DashboardState()
 _replay_lock = threading.Lock()
 _replay: ReplayRunner | None = None
+# Team 3 connector; None unless CITYGUARD_RESPONSE_URL is set.
+response_client: ResponseClient | None = ResponseClient.from_env()
 
 
 # ------------------------------------------------------------------ models
@@ -80,6 +83,28 @@ def _require(item: dict[str, Any], *fields: str) -> None:
         raise HTTPException(status_code=422, detail=f"Missing field(s): {', '.join(missing)}")
 
 
+def _live_client() -> ResponseClient | None:
+    """Team 3 is only called for live data, never during a replay."""
+    if response_client is None or (_replay is not None and _replay.running):
+        return None
+    return response_client
+
+
+def _auto_assess(incident_id: str) -> None:
+    """Ask Team 3 for a recommendation for a new live incident (background)."""
+    client = _live_client()
+    if client is None:
+        return
+    incident = state.incidents.get(incident_id)
+    if incident is None or incident["stage"] != "detected":
+        return
+    try:
+        recommendation = client.evaluate(incident)
+        state.ingest_recommendation(recommendation)
+    except (IntegrationError, KeyError, ValueError):
+        pass  # the error is visible in /api/state -> integrations
+
+
 def _stop_replay() -> None:
     global _replay
     if _replay is not None:
@@ -102,6 +127,9 @@ def health() -> dict[str, str]:
 def get_state() -> dict[str, Any]:
     snapshot = state.snapshot()
     snapshot["replay"] = _replay.status() if _replay is not None else None
+    snapshot["integrations"] = {
+        "response": response_client.status() if response_client is not None else None,
+    }
     return snapshot
 
 
@@ -127,7 +155,10 @@ def ingest_incident(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     _require(payload, "incident_id")
     if not payload.get("asset_id") and not payload.get("affected_assets"):
         raise HTTPException(status_code=422, detail="Incident needs asset_id or affected_assets")
+    is_new = str(payload["incident_id"]) not in state.incidents
     incident = _call(state.ingest_incident, payload)
+    if is_new and _live_client() is not None:
+        threading.Thread(target=_auto_assess, args=(incident["incident_id"],), daemon=True).start()
     return {"incident_id": incident["incident_id"], "stage": incident["stage"]}
 
 
@@ -143,7 +174,19 @@ def ingest_recommendation(payload: dict[str, Any] = Body(...)) -> dict[str, Any]
 def approve(incident_id: str, request: ApproveRequest | None = None) -> dict[str, Any]:
     operator = request.operator if request else "operator"
     incident = _call(state.approve, incident_id, operator=operator, ts=_current_ts())
-    return {"incident_id": incident_id, "stage": incident["stage"]}
+    result: dict[str, Any] = {"incident_id": incident_id, "stage": incident["stage"]}
+    client = _live_client()
+    if client is not None:
+        # Approval -> Team 3 executes containment -> we record it as contained.
+        try:
+            client.contain(state.action_assets(incident))
+            incident = _call(state.contain, incident_id)
+            result["stage"] = incident["stage"]
+            result["forwarded"] = True
+        except IntegrationError as exc:
+            result["forwarded"] = False
+            result["forward_error"] = str(exc)
+    return result
 
 
 @app.post("/api/incidents/{incident_id}/contain")
@@ -155,6 +198,14 @@ def contain(incident_id: str) -> dict[str, Any]:
 
 @app.post("/api/incidents/{incident_id}/recover/start")
 def recover_start(incident_id: str) -> dict[str, Any]:
+    client = _live_client()
+    if client is not None:
+        incident = state.incidents.get(incident_id)
+        if incident is not None and incident["stage"] == "contained":
+            try:
+                client.recover(state.action_assets(incident))
+            except IntegrationError as exc:
+                raise HTTPException(status_code=502, detail=str(exc)) from exc
     incident = _call(state.start_recovery, incident_id, ts=_current_ts())
     return {"incident_id": incident_id, "stage": incident["stage"]}
 

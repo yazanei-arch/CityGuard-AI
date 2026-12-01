@@ -165,8 +165,8 @@ function recommendationList(incident) {
   }
   return `<ul class="actions-list">${actions.map((a) => `
     <li>
-      <div class="act"><code>${esc(a.asset_id)}</code> ${esc(a.action)}</div>
-      ${a.trade_off ? `<div class="trade">${esc(a.trade_off)}</div>` : ""}
+      <div class="act"><code>${esc(a.asset_id)}</code> <bdi>${esc(a.action)}</bdi></div>
+      ${a.trade_off ? `<div class="trade"><bdi>${esc(a.trade_off)}</bdi></div>` : ""}
     </li>`).join("")}</ul>`;
 }
 
@@ -233,7 +233,11 @@ async function onIncidentAction(event) {
   try {
     const body = action === "approve" ? JSON.stringify({ operator: "duty officer" }) : undefined;
     const result = await api(`/api/incidents/${encodeURIComponent(id)}/${action}`, { method: "POST", body });
-    toast(`${id}: ${result.stage.replaceAll("_", " ")}`);
+    if (result.forward_error) {
+      toast(`${id} approved, but Team 3 did not execute it: ${result.forward_error}. Mark contained manually.`, true);
+    } else {
+      toast(`${id}: ${result.stage.replaceAll("_", " ")}${result.forwarded ? " (via Team 3)" : ""}`);
+    }
     lastVersion = -1;
   } catch (error) {
     toast(error.message, true);
@@ -340,6 +344,24 @@ function renderTimeline(state) {
     </li>`).join("");
 }
 
+function renderIntegrations(state) {
+  const el = $("team3");
+  const link = state.integrations?.response;
+  if (!link) {
+    el.className = "link-badge";
+    el.textContent = "Team 3 · off";
+    el.title = "Set CITYGUARD_RESPONSE_URL to connect the Response service";
+  } else if (link.last_error) {
+    el.className = "link-badge err";
+    el.textContent = "Team 3 · error";
+    el.title = `${link.url}\n${link.last_error}`;
+  } else {
+    el.className = `link-badge${link.connected ? " ok" : ""}`;
+    el.textContent = link.connected ? "Team 3 · linked" : "Team 3 · ready";
+    el.title = link.url;
+  }
+}
+
 function renderClock(state) {
   const replay = state.replay;
   if (replay) {
@@ -379,6 +401,7 @@ async function poll() {
       render(state);
     }
     renderClock(state);
+    renderIntegrations(state);
   } catch (error) {
     $("conn").className = "conn err";
     $("clock-label").textContent = "backend unreachable";

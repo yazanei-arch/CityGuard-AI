@@ -173,3 +173,83 @@ network segment id such as `seg-downtown-a`.
 ```bash
 pytest -q
 ```
+
+## Team 4 — Dashboard
+
+Operations dashboard for the whole platform. It collects simulator events
+(Team 1), incidents (Team 2) and response actions (Team 3) into one picture:
+asset health, the Detect → Assess → Contain → Recover stage of every incident,
+operator approval, and the **functional continuity score**.
+
+### Start
+
+```bash
+./run_dashboard.sh                  # creates .venv, installs requirements, opens http://localhost:8004
+./run_dashboard.sh --host 0.0.0.0   # let other teams' machines reach it
+```
+
+Windows / manual:
+
+```bash
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt      # macOS/Linux: .venv/bin/pip ...
+.venv\Scripts\python -m dashboard --open
+```
+
+API docs (all formats, try-it-out): `http://localhost:8004/docs`
+
+### Demo without the other services
+
+Pick `city-attack` in the top bar and press **Start demo**. The scenario replays
+real Team 1 simulator events plus a credential attack that moves
+auth → database → backup, with Team 2-format incidents and Team 3-format
+recommendations. The replay **waits for the operator to press Approve**; the
+scenario clock keeps running while it waits, so slow decisions show up as a
+longer time-to-contain. Tick **Auto-approve** for an unattended run. Every
+Team 1 scenario is also available as `sim:<name>`.
+
+### Connect the other teams
+
+| Team | How |
+| --- | --- |
+| Team 1 | `python -m simulation --scenario multi-service --delay 1 \| python -m dashboard.feed` or `python -m dashboard.feed --scenario multi-service --delay 1`, or `POST /api/ingest/event` (one event or a list) |
+| Team 2 | `POST /api/ingest/incident` with the incident contract (`asset_id` or `affected_assets`) |
+| Team 3 | Start the dashboard with `CITYGUARD_RESPONSE_URL=http://<host>:8003`. New live incidents are sent to `/api/response/evaluate`, **Approve** calls `/api/response/contain`, **Start recovery** calls `/api/response/recover`. Team 3 can also push to `POST /api/ingest/recommendation` |
+
+Example incident from Team 2:
+
+```bash
+curl -X POST http://localhost:8004/api/ingest/incident \
+  -H 'Content-Type: application/json' \
+  -d '{"incident_id":"INC-001","asset_id":"WEB-001","attack_type":"ddos","confidence":0.96,"severity":"critical","evidence":{"correlated_alerts":12},"status":"detected"}'
+```
+
+If Team 3 is unreachable, the approval is still recorded and the page offers
+**Mark contained** so the operator can finish the flow manually. The header
+badge shows the Team 3 link state. Replays never call Team 3.
+
+### ID and value mapping
+
+The dashboard accepts every team's current conventions and maps them to one
+proposed shared form (`dashboard/adapter.py`):
+
+| Source | Example | Dashboard |
+| --- | --- | --- |
+| Team 2 docs | `WEB-001`, `DB-001`, `BACKUP-001` | `srv-web-01`, `srv-db-01`, `srv-bkp-01` |
+| Team 3 catalog | `SRV-AUTH-01` | `srv-auth-01` |
+| Team 1 simulator | `cam-01`, `video-server-01` | unchanged |
+| Severities | `info` / `warning` / `HIGH` / `critical` | `low` / `medium` / `high` / `critical` |
+
+### Functional continuity
+
+Each asset in `dashboard/data/assets.json` has a weight (weights sum to 100)
+and a list of assets it depends on. Score = Σ weight × service delivered ÷
+Σ weight × 100, where service delivered depends on status (online 100%,
+recovering 70%, degraded 60%, isolated 40%, compromised 20%) and is reduced
+when a dependency is down (a fully unavailable dependency halves it).
+
+### Tests
+
+```bash
+.venv/bin/python -m pytest -q
+```

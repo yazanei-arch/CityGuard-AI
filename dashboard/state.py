@@ -268,7 +268,7 @@ class DashboardState:
             self._touch(ts)
             return incident
 
-    def _action_assets(self, incident: Mapping[str, Any]) -> list[str]:
+    def action_assets(self, incident: Mapping[str, Any]) -> list[str]:
         """Assets touched by containment: incident assets plus recommended ones."""
         assets = list(incident["assets"])
         for action in (incident["recommendation"] or {}).get("actions", []):
@@ -281,13 +281,13 @@ class DashboardState:
             incident = self._incident(incident_id)
             self._require_stage(incident, ("approved",), "contain")
             ts = ts or utc_now()
-            for asset_id in self._action_assets(incident):
+            for asset_id in self.action_assets(incident):
                 self._set_status(asset_id, "isolated", ts, incident_id)
             incident["stage"] = "contained"
             incident["times"]["contained"] = ts
             self._log(ts, "contain", f"{incident_id}: containment executed",
                       severity=incident["severity"], incident_id=incident_id,
-                      detail=f"Isolated: {', '.join(self._action_assets(incident))}")
+                      detail=f"Isolated: {', '.join(self.action_assets(incident))}")
             self._touch(ts)
             return incident
 
@@ -296,7 +296,7 @@ class DashboardState:
             incident = self._incident(incident_id)
             self._require_stage(incident, ("contained",), "start recovery for")
             ts = ts or utc_now()
-            for asset_id in self._action_assets(incident):
+            for asset_id in self.action_assets(incident):
                 self._set_status(asset_id, "recovering", ts, incident_id)
             incident["stage"] = "recovering"
             incident["times"]["recovering"] = ts
@@ -310,7 +310,7 @@ class DashboardState:
             incident = self._incident(incident_id)
             self._require_stage(incident, ("recovering",), "complete recovery for")
             ts = ts or utc_now()
-            for asset_id in self._action_assets(incident):
+            for asset_id in self.action_assets(incident):
                 self._set_status(asset_id, "online", ts)
             incident["stage"] = "recovered"
             incident["times"]["recovered"] = ts
