@@ -6,7 +6,6 @@ from engine import evaluate_incident, execute_containment, execute_recovery, get
 
 app = FastAPI(title="CityGuard AI - Response & Recovery")
 
-# אפשור גישה מהדשבורד של צוות 4 (CORS)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
