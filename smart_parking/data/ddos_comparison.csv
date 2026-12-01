@@ -1,0 +1,13 @@
+,Model V1,Model V2
+Accuracy (%),66.67,89.07
+Precision (%),50.0,100.0
+Recall (%),100.0,67.2
+F1 Score (%),66.67,80.38
+False Positive Rate (%),50.0,0.0
+False Negative Rate (%),0.0,32.8
+Flash Crowd FPR (%),100.0,0.0
+True Positives,500.0,336.0
+True Negatives,500.0,1000.0
+False Positives,500.0,0.0
+False Negatives,0.0,164.0
+Average Detection Time (ms),25.5985,47.5598

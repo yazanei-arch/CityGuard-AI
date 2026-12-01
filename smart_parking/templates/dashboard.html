@@ -1,0 +1,846 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>CityGuard AI | Smart Parking</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #0b1220;
+            color: #e2e8f0;
+            font-family: Arial, sans-serif;
+        }
+
+        header {
+            background: #111c2e;
+            padding: 25px 5%;
+            border-bottom: 1px solid #26364b;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            color: #38bdf8;
+            margin: 0 0 8px;
+            letter-spacing: 2px;
+        }
+
+        h2 {
+            margin-top: 0;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+        }
+
+        main {
+            max-width: 1600px;
+            margin: auto;
+            padding: 30px 5%;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .card, .panel {
+            background: #172334;
+            border: 1px solid #26364b;
+            border-radius: 14px;
+            padding: 22px;
+        }
+
+        .card span {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        .card h2 {
+            font-size: 34px;
+            margin-top: 15px;
+            margin-bottom: 0;
+        }
+
+        .panel {
+            margin-top: 25px;
+            overflow-x: auto;
+        }
+
+        .green {
+            color: #4ade80;
+        }
+
+        .red {
+            color: #f87171;
+        }
+
+        .blue {
+            color: #38bdf8;
+        }
+
+        .yellow {
+            color: #fbbf24;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        button {
+            padding: 15px 24px;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            opacity: 0.85;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
+        .normal-btn {
+            background: #047857;
+        }
+
+        .attack-btn {
+            background: #b91c1c;
+        }
+
+        .ddos-btn {
+            background: #7c3aed;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(160px, 1fr));
+            gap: 15px;
+        }
+
+        .metric {
+            background: #0f1929;
+            border-radius: 10px;
+            padding: 18px;
+        }
+
+        .metric span {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        .metric h3 {
+            font-size: 25px;
+            margin-bottom: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 18px;
+        }
+
+        th, td {
+            padding: 14px 10px;
+            text-align: left;
+            border-bottom: 1px solid #26364b;
+            font-size: 14px;
+        }
+
+        th {
+            color: #94a3b8;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 18px;
+            background: #0b1220;
+            border-radius: 8px;
+            line-height: 1.6;
+        }
+
+        footer {
+            padding: 25px;
+            text-align: center;
+            color: #64748b;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<header>
+
+    <div>
+        <h1>CITYGUARD AI</h1>
+
+        <div class="subtitle">
+            Smart Parking Security Operations
+        </div>
+    </div>
+
+    <strong id="connection" class="green">
+        CONNECTING...
+    </strong>
+
+</header>
+
+<main>
+
+    <!-- Main security statistics -->
+
+    <div class="cards">
+
+        <div class="card">
+            <span>Logged Parking Requests</span>
+            <h2 id="total">0</h2>
+        </div>
+
+        <div class="card">
+            <span>Successful Requests</span>
+            <h2 id="successful" class="green">0</h2>
+        </div>
+
+        <div class="card">
+            <span>Exfiltration Blocked</span>
+            <h2 id="blocked" class="red">0</h2>
+        </div>
+
+        <div class="card">
+            <span>Recent DDoS Alerts</span>
+            <h2 id="ddos-count" class="yellow">0</h2>
+        </div>
+
+    </div>
+
+
+    <!-- Protection modules -->
+
+    <div class="panel">
+
+        <h2>Security Protection Modules</h2>
+
+        <div class="metrics">
+
+            <div class="metric">
+                <span>Data Exfiltration</span>
+                <h3 class="green">ENABLED</h3>
+                <p>Isolation Forest + Rules</p>
+            </div>
+
+            <div class="metric">
+                <span>DDoS Detection</span>
+                <h3 class="blue">AI MONITORING</h3>
+                <p>Traffic Anomaly Detection</p>
+            </div>
+
+            <div class="metric">
+                <span>Rate Limiting</span>
+                <h3 class="green">ENABLED</h3>
+                <p>Application-level protection</p>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- Live traffic -->
+
+    <div class="panel">
+
+        <h2>Live Traffic Monitoring</h2>
+
+        <p class="subtitle">
+            Actual completed requests in the monitoring window.
+        </p>
+
+        <div class="metrics">
+
+            <div class="metric">
+                <span>Requests / Second</span>
+                <h3 id="live-rps">0</h3>
+            </div>
+
+            <div class="metric">
+                <span>Unique IP Addresses</span>
+                <h3 id="live-ips">0</h3>
+            </div>
+
+            <div class="metric">
+                <span>Response Time</span>
+                <h3 id="live-response">0 ms</h3>
+            </div>
+
+            <div class="metric">
+                <span>Server Error Rate</span>
+                <h3 id="live-errors">0%</h3>
+            </div>
+
+            <div class="metric">
+                <span>Traffic Status</span>
+                <h3 id="live-status">IDLE</h3>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- Simulation controls -->
+
+    <div class="panel">
+
+        <h2>Simulation Center</h2>
+
+        <p class="subtitle">
+            Authorized local simulation with fictional data.
+            No real network flood is generated.
+        </p>
+
+        <div class="actions">
+
+            <button class="normal-btn"
+                    onclick="simulateParking(false)">
+                Normal Activity
+            </button>
+
+            <button class="attack-btn"
+                    onclick="simulateParking(true)">
+                Simulate Data Exfiltration
+            </button>
+
+            <button class="ddos-btn"
+                    onclick="simulateDDoS()">
+                Simulate DDoS
+            </button>
+
+        </div>
+
+        <div id="result" class="result">
+            Ready for simulation.
+        </div>
+
+    </div>
+
+
+    <!-- Synthetic DDoS results -->
+
+    <div class="panel">
+
+        <h2>DDoS Simulation Analysis</h2>
+
+        <p class="subtitle">
+            Synthetic traffic metrics — not live network traffic.
+        </p>
+
+        <div class="metrics">
+
+            <div class="metric">
+                <span>Requests / Second</span>
+                <h3 id="sim-rps">-</h3>
+            </div>
+
+            <div class="metric">
+                <span>Unique IP Addresses</span>
+                <h3 id="sim-ips">-</h3>
+            </div>
+
+            <div class="metric">
+                <span>Response Time</span>
+                <h3 id="sim-response">-</h3>
+            </div>
+
+            <div class="metric">
+                <span>Error Rate</span>
+                <h3 id="sim-errors">-</h3>
+            </div>
+
+            <div class="metric">
+                <span>AI Anomaly Score</span>
+                <h3 id="sim-score">-</h3>
+            </div>
+
+            <div class="metric">
+                <span>Risk Level</span>
+                <h3 id="sim-risk">-</h3>
+            </div>
+
+        </div>
+
+        <div id="ddos-result" class="result">
+            No simulation performed.
+        </div>
+
+    </div>
+
+
+    <!-- Data Exfiltration alerts -->
+
+    <div class="panel">
+
+        <h2>Data Exfiltration Alerts</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>User</th>
+                    <th>Attack</th>
+                    <th>Records</th>
+                    <th>AI Score</th>
+                    <th>Risk</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody id="alerts"></tbody>
+        </table>
+
+    </div>
+
+
+    <!-- DDoS alerts -->
+
+    <div class="panel">
+
+        <h2>DDoS Security Alerts</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Source</th>
+                    <th>Requests/sec</th>
+                    <th>Unique IPs</th>
+                    <th>AI Score</th>
+                    <th>Risk</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody id="ddos-alerts"></tbody>
+        </table>
+
+    </div>
+
+
+    <!-- Activity logs -->
+
+    <div class="panel">
+
+        <h2>Recent Parking Server Activity</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>User</th>
+                    <th>Action</th>
+                    <th>Records Sent</th>
+                    <th>Bytes Sent</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody id="logs"></tbody>
+        </table>
+
+    </div>
+
+</main>
+
+<footer>
+    CityGuard AI | Cybersecurity Hackathon |
+    Smart Parking Simulation
+</footer>
+
+<script>
+
+    function setValue(id, value) {
+
+        document.getElementById(id).textContent =
+            value ?? "-";
+    }
+
+
+    function addRow(table, values, status) {
+
+        const row = document.createElement("tr");
+
+        values.forEach((value, index) => {
+
+            const cell = document.createElement("td");
+
+            cell.textContent = value ?? "-";
+
+            if (index === values.length - 1) {
+
+                if (
+                    status === "BLOCKED" ||
+                    status === "MITIGATION_REQUIRED"
+                ) {
+                    cell.className = "red";
+                } else {
+                    cell.className = "green";
+                }
+
+            }
+
+            row.appendChild(cell);
+
+        });
+
+        table.appendChild(row);
+
+    }
+
+
+    async function getJSON(url, options = {}) {
+
+        const response = await fetch(url, options);
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        return await response.json();
+
+    }
+
+
+    async function refreshDashboard() {
+
+        try {
+
+            const data = await getJSON(
+                "/api/security/stats"
+            );
+
+            setValue("connection", "SERVER ONLINE");
+
+            document.getElementById("connection")
+                .className = "green";
+
+            setValue("total", data.total_requests);
+            setValue("successful", data.successful);
+            setValue("blocked", data.blocked);
+
+            const alerts = document.getElementById("alerts");
+
+            alerts.replaceChildren();
+
+            data.alerts.forEach(alert => {
+
+                addRow(alerts, [
+                    new Date(alert.timestamp).toLocaleString(),
+                    alert.user_id,
+                    alert.attack_type,
+                    alert.records_count,
+                    alert.anomaly_score,
+                    alert.risk_level,
+                    alert.status
+                ], alert.status);
+
+            });
+
+            const logs = document.getElementById("logs");
+
+            logs.replaceChildren();
+
+            data.logs.forEach(log => {
+
+                addRow(logs, [
+                    new Date(log.timestamp).toLocaleString(),
+                    log.user_id,
+                    log.action,
+                    log.records_count,
+                    log.bytes_sent,
+                    log.status
+                ], log.status);
+
+            });
+
+        } catch (error) {
+
+            setValue("connection", "CONNECTION ERROR");
+
+            document.getElementById("connection")
+                .className = "red";
+
+        }
+
+    }
+
+
+    async function refreshTraffic() {
+
+        try {
+
+            const data = await getJSON(
+                "/api/security/traffic"
+            );
+
+            setValue("live-rps", data.requests_per_second);
+            setValue("live-ips", data.unique_ips);
+
+            setValue(
+                "live-response",
+                data.avg_response_time + " ms"
+            );
+
+            setValue(
+                "live-errors",
+                (data.error_rate * 100).toFixed(2) + "%"
+            );
+
+            setValue("live-status", data.status);
+
+            document.getElementById("live-status")
+                .className = data.is_anomaly ? "yellow" : "green";
+
+        } catch (error) {
+
+            setValue("live-status", "UNAVAILABLE");
+
+        }
+
+    }
+
+
+    async function refreshDDoSAlerts() {
+
+        try {
+
+            const data = await getJSON(
+                "/api/security/ddos-alerts"
+            );
+
+            setValue("ddos-count", data.length);
+
+            const table =
+                document.getElementById("ddos-alerts");
+
+            table.replaceChildren();
+
+            data.forEach(alert => {
+
+                addRow(table, [
+                    new Date(alert.timestamp).toLocaleString(),
+                    alert.source,
+                    alert.requests_per_second,
+                    alert.unique_ips,
+                    alert.anomaly_score,
+                    alert.risk_level,
+                    alert.status
+                ], alert.status);
+
+            });
+
+        } catch (error) {
+
+            setValue("ddos-count", "ERROR");
+
+        }
+
+    }
+
+
+    function disableButtons(disabled) {
+
+        document.querySelectorAll("button")
+            .forEach(button => {
+                button.disabled = disabled;
+            });
+
+    }
+
+
+    async function simulateParking(attack) {
+
+        const result = document.getElementById("result");
+
+        disableButtons(true);
+
+        result.textContent = "Processing request...";
+        result.className = "result blue";
+
+        try {
+
+            const userId = attack ? 1001 : 1002;
+            const limit = attack ? 5000 : 10;
+
+            const response = await fetch(
+                `/api/parking?user_id=${userId}&limit=${limit}`
+            );
+
+            const data = await response.json();
+
+            if (response.status === 403) {
+
+                result.textContent =
+                    "DATA EXFILTRATION BLOCKED | " +
+                    data.reason +
+                    " | AI Score: " +
+                    data.anomaly_score;
+
+                result.className = "result red";
+
+            } else if (response.status === 429) {
+
+                result.textContent =
+                    "RATE LIMITED | Too many requests";
+
+                result.className = "result yellow";
+
+            } else if (response.ok) {
+
+                result.textContent =
+                    "SUCCESS | Records received: " +
+                    data.records_count;
+
+                result.className = "result green";
+
+            } else {
+
+                throw new Error("HTTP " + response.status);
+
+            }
+
+        } catch (error) {
+
+            result.textContent = "ERROR: " + error.message;
+            result.className = "result red";
+
+        } finally {
+
+            disableButtons(false);
+
+            await refreshDashboard();
+            await refreshTraffic();
+
+        }
+
+    }
+
+
+    async function simulateDDoS() {
+
+        const result = document.getElementById("result");
+
+        const ddosResult =
+            document.getElementById("ddos-result");
+
+        disableButtons(true);
+
+        result.textContent =
+            "Analyzing synthetic traffic...";
+
+        result.className = "result blue";
+
+        try {
+
+            const data = await getJSON(
+                "/api/security/simulate-ddos",
+                { method: "POST" }
+            );
+
+            setValue("sim-rps", data.requests_per_second);
+            setValue("sim-ips", data.unique_ips);
+
+            setValue(
+                "sim-response",
+                data.avg_response_time + " ms"
+            );
+
+            setValue(
+                "sim-errors",
+                (data.error_rate * 100).toFixed(2) + "%"
+            );
+
+            setValue("sim-score", data.anomaly_score);
+            setValue("sim-risk", data.risk_level);
+
+            if (data.mitigation_required) {
+
+                result.textContent =
+                    "POSSIBLE DDoS DETECTED | HIGH RISK";
+
+                result.className = "result red";
+
+                ddosResult.textContent =
+                    data.status + " | " + data.reason;
+
+                ddosResult.className = "result red";
+
+            } else {
+
+                result.textContent =
+                    "Traffic analysis completed.";
+
+                result.className = "result blue";
+
+                ddosResult.textContent = data.status;
+
+                ddosResult.className = "result blue";
+
+            }
+
+        } catch (error) {
+
+            result.textContent = "ERROR: " + error.message;
+            result.className = "result red";
+
+        } finally {
+
+            disableButtons(false);
+
+            await refreshDDoSAlerts();
+
+        }
+
+    }
+
+
+    async function refreshAll() {
+
+        await Promise.all([
+            refreshDashboard(),
+            refreshTraffic(),
+            refreshDDoSAlerts()
+        ]);
+
+    }
+
+
+    refreshAll();
+
+    setInterval(refreshAll, 2000);
+
+</script>
+
+</body>
+</html>

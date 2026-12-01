@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Local databases
+*.db
+*.db-journal
+
+# Trained AI models
+*.joblib
+*.pkl
+
+# Environment variables
+.env
