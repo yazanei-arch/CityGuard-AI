@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrisisShield AI – Beyond Cyber 2026 (slides)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600;700&display=swap">
+<style>
+* { margin: 0 }
+html, body { background: #05090D; }
+body { font: 32px/1.2 Inter, Arial, sans-serif; }
+.deck { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 0; }
+.frame { position: relative; overflow: hidden; }
+.frame > section { width: 1920px; height: 1080px; box-sizing: border-box; position: absolute; top: 0; left: 0; transform-origin: 0 0; isolation: isolate; }
+aside { display: none !important; }
+h1 { font-size: 96px; font-weight: 600 } h2 { font-size: 64px; font-weight: 600 } h3 { font-size: 44px; font-weight: 600 }
+table { width: 100%; border-collapse: separate; border-spacing: 0; }
+th, td { padding: .35em .6em; text-align: left; border-bottom: 2px solid #2C3D50; }
+x-shape { display: block; }
+x-shape[kind="arrow-right"] { clip-path: polygon(0 30%, 60% 30%, 60% 0, 100% 50%, 60% 100%, 60% 70%, 0 70%); }
+.hint { color: #8193A7; font-size: 14px; text-align: center; padding: 8px; }
+</style>
+<style>
+:root {
+  --bg: #0E1620;
+  --bg2: #15202C;
+  --card: #1B2836;
+  --line: #2C3D50;
+  --ink: #EEF2F6;
+  --body: #B6C3D2;
+  --muted: #8193A7;
+  --blue: #4DB2FF;
+  --amber: #F5A845;
+  --dark: #1A1206;
+}
+
+section {
+  padding: 128px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Inter', Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+section.alt { background: var(--bg2); }
+section.statement { background: var(--amber); color: var(--dark); justify-content: center; }
+
+h1, h2, h3 { font-family: 'Space Grotesk', Arial, sans-serif; color: var(--ink); }
+
+.eyebrow { font-size: 24px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--blue); margin-bottom: 20px; }
+.title { font-size: 72px; font-weight: 700; line-height: 1.1; margin-bottom: 56px; }
+.lead { font-size: 32px; line-height: 1.4; color: var(--body); }
+.small { font-size: 24px; line-height: 1.4; color: var(--muted); }
+.accent { color: var(--blue); }
+
+/* cover */
+.cover { justify-content: center; }
+.cover .eyebrow { margin-bottom: 32px; }
+.cover-title { font-size: 120px; font-weight: 700; line-height: 1.05; }
+.cover-sub { font-size: 44px; line-height: 1.25; color: var(--body); margin-top: 28px; width: 1100px; }
+.cover-team { font-size: 24px; color: var(--muted); margin-top: 72px; }
+.cover-art { position: absolute; left: 1380px; top: 300px; width: 400px; height: 480px; }
+
+/* cards */
+.cards { display: flex; gap: 32px; }
+.card { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 40px; display: flex; flex-direction: column; gap: 16px; }
+.card-num { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 72px; font-weight: 700; line-height: 1.1; color: var(--blue); }
+.card-title { font-size: 32px; font-weight: 600; line-height: 1.2; }
+.card-text { font-size: 28px; line-height: 1.4; color: var(--body); }
+.card-tag { font-size: 24px; font-weight: 600; color: var(--amber); }
+.card.bad { border-color: #6B3A2E; }
+
+/* table */
+.tbl { font-size: 26px; color: var(--body); width: 100%; }
+.tbl-head { background: var(--card); }
+
+/* statement */
+.st-big { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 96px; font-weight: 700; line-height: 1.1; color: var(--dark); }
+.st-sub { font-size: 44px; line-height: 1.3; margin-top: 40px; color: var(--dark); }
+
+/* phases */
+.phases { display: flex; gap: 24px; }
+.phase { flex: 1; background: var(--card); border: 2px solid var(--line); border-top: 6px solid var(--blue); border-radius: 12px; padding: 32px; display: flex; flex-direction: column; gap: 14px; }
+.phase-step { font-size: 24px; font-weight: 600; color: var(--muted); letter-spacing: 2px; }
+.phase-title { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 44px; font-weight: 700; line-height: 1.1; }
+.phase-text { font-size: 26px; line-height: 1.4; color: var(--body); }
+.phase.hot { border-top-color: var(--amber); }
+
+/* additions rows */
+.rows { display: flex; flex-direction: column; }
+.row { display: flex; align-items: center; gap: 32px; padding: 22px 0; border-top: 2px solid var(--line); }
+.row-num { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 44px; font-weight: 700; color: var(--blue); width: 64px; }
+.row-title { font-size: 32px; font-weight: 600; width: 520px; }
+.row-text { font-size: 28px; color: var(--body); flex: 1; }
+
+/* diversion diagram */
+.div-wrap { display: flex; align-items: center; gap: 40px; }
+.attacker { width: 400px; background: #3A2412; border: 2px solid var(--amber); border-radius: 16px; padding: 36px; display: flex; flex-direction: column; gap: 12px; }
+.attacker-label { font-size: 24px; font-weight: 600; color: var(--amber); letter-spacing: 2px; }
+.attacker-ip { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 44px; font-weight: 700; color: var(--ink); }
+.attacker-text { font-size: 26px; color: var(--body); line-height: 1.35; }
+.targets { flex: 1; display: flex; flex-direction: column; gap: 20px; }
+.target-row { display: flex; align-items: center; gap: 24px; }
+.arrow { width: 72px; height: 36px; background: var(--amber); }
+.target { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 22px 28px; }
+.target-title { font-size: 30px; font-weight: 600; }
+.target-text { font-size: 26px; color: var(--body); margin-top: 6px; }
+.response { margin-top: 40px; background: #12304A; border: 2px solid var(--blue); border-radius: 12px; padding: 24px 32px; font-size: 28px; line-height: 1.4; color: var(--ink); }
+
+/* demo */
+.steps { font-size: 32px; line-height: 1.45; color: var(--body); padding-left: 48px; }
+.steps li { margin-bottom: 24px; }
+
+/* results */
+.res { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 40px; display: flex; flex-direction: column; gap: 24px; }
+.res-label { font-size: 28px; font-weight: 600; line-height: 1.3; min-height: 110px; }
+.res-pair { display: flex; gap: 32px; align-items: flex-end; }
+.res-col { display: flex; flex-direction: column; gap: 6px; }
+.res-off { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 56px; font-weight: 700; color: var(--muted); }
+.res-on { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 96px; font-weight: 700; line-height: 1; color: var(--blue); }
+.res-cap { font-size: 24px; color: var(--muted); }
+
+/* two columns */
+.cols { display: flex; gap: 48px; }
+.col { flex: 1; display: flex; flex-direction: column; gap: 20px; }
+.col-title { font-size: 44px; font-weight: 700; }
+.col-list { font-size: 28px; line-height: 1.45; color: var(--body); padding-left: 36px; }
+.col-list li { margin-bottom: 14px; }
+
+/* close */
+.close-quote { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 72px; font-weight: 700; line-height: 1.15; width: 1500px; }
+.close-sub { font-size: 32px; color: var(--body); margin-top: 48px; }
+
+/* motion: finished look is the plain rule */
+.rise { animation: rise 600ms ease-out both; animation-delay: calc(var(--i, 0) * 140ms); }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head><body><p class="hint">CrisisShield AI – slides. Speaker notes are in presentation/source/slides/*.html (the &lt;aside&gt; at the end of each slide).</p><div class="deck">
+<div class="frame">
+<section id="cover" class="cover" data-transition="fade">
+<svg class="cover-art" aria-label="Shield outline" width="400" height="480" viewBox="0 0 400 480"><path d="M200 20 L370 80 L370 230 C370 340 295 420 200 460 C105 420 30 340 30 230 L30 80 Z" fill="none" stroke="#4DB2FF" stroke-width="10" opacity="0.85"/><path d="M200 80 L320 122 L320 230 C320 310 268 370 200 402 C132 370 80 310 80 230 L80 122 Z" fill="#4DB2FF" opacity="0.12"/><path d="M140 240 L185 285 L265 190" fill="none" stroke="#F5A845" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<p class="eyebrow">Beyond Cyber 2026 · Challenge 1 – Smart City Cyber Defense</p>
+<h1 class="cover-title">CrisisShield AI</h1>
+<p class="cover-sub">Keeping the city website alive for residents during an emergency DDoS</p>
+<p class="cover-team">[Team name] · [Member names]</p>
+<aside>Hi, we’re [team]. We took Challenge 1, Smart City Cyber Defense, and focused on one very specific moment: the minute after a siren, when residents need the city website most and attackers know it.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="problem">
+<p class="eyebrow">The problem</p>
+<h2 class="title">10:05, sirens sound. The whole city opens one website at the same moment.</h2>
+<div class="cards">
+<div class="card rise" style="--i:0"><p class="card-num">1,500</p><p class="card-text">residents in the first minute, looking for the nearest open shelter</p></div>
+<div class="card rise" style="--i:1"><p class="card-num">+600/s</p><p class="card-text">bot requests: attackers launch their DDoS at exactly this moment</p></div>
+<div class="card rise" style="--i:2"><p class="card-num">15s–3min</p><p class="card-text">the time residents have to reach a shelter, depending on their area</p></div>
+</div>
+<aside>Picture it: 10:05, sirens across the city. Everyone grabs their phone and opens the municipality website to find the nearest open shelter. That’s about 1,500 people in our scenario, in one minute. Attackers know this is the moment the site matters most, and the moment it’s already overloaded, so that’s exactly when they launch the DDoS. And residents only have between 15 seconds and 3 minutes to get to shelter, depending on where they live.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="dilemma" class="alt">
+<p class="eyebrow">Why it’s hard</p>
+<h2 class="title">The attack hides inside a real crowd, so protection has two bad options</h2>
+<div class="cards">
+<div class="card bad rise" style="--i:0"><p class="card-title">Option 1: block aggressively</p><p class="card-text">Real residents look like the spike too, so they get blocked along with the bots.</p><p class="card-tag">Result: residents can’t see the shelter list</p></div>
+<div class="card bad rise" style="--i:1"><p class="card-title">Option 2: let everything through</p><p class="card-text">Bots eat all the server’s capacity and the site goes down for everyone.</p><p class="card-tag">Result: nobody can see the shelter list</p></div>
+</div>
+<p class="lead" style="margin-top:48px">Either way, residents lose the information that could save their lives.</p>
+<aside>Here’s why this is hard. The bots hide inside a real surge. A security system just sees one huge spike. If it blocks aggressively, it blocks residents too. If it lets everything through, the server collapses. In both cases the outcome is the same: people can’t find a shelter.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="existing">
+<p class="eyebrow">What already exists</p>
+<h2 class="title">Strong tools exist. Here’s what they miss in an emergency.</h2>
+<table class="tbl">
+<tr class="tbl-head"><th style="width:28%">Existing solution</th><th style="width:26%">Good at</th><th style="width:46%">Misses during a siren</th></tr>
+<tr><td>Cloudflare / Akamai / AWS Shield</td><td>Absorbing huge floods</td><td>Doesn’t know a siren just sounded, so it may block residents</td></tr>
+<tr><td>Rate limiting</td><td>Stopping one heavy source</td><td>Hundreds of residents share one mobile IP; slow botnets slip under</td></tr>
+<tr><td>CAPTCHA</td><td>Stopping simple bots</td><td>A puzzle for someone running to a shelter</td></tr>
+<tr><td>Waiting room / queue</td><td>Protecting the server</td><td>Puts residents in line for shelter info; treats bots and people alike</td></tr>
+<tr><td>SOC / SIEM</td><td>Collecting alerts</td><td>Website, IoT and siren data sit in separate silos</td></tr>
+</table>
+<aside>We want to be upfront: strong DDoS protection already exists. Cloudflare, Akamai and AWS Shield absorb huge floods. Rate limiting, CAPTCHAs and waiting rooms are standard. But each one is general-purpose. None of them knows the city is under a siren right now. Rate limits hit residents behind shared mobile IPs. CAPTCHAs and queues slow down people who are running. And the website, IoT and alert data live in separate systems. That gap is what we built for.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="statement" class="statement" data-transition="fade">
+<p class="st-big">Cloudflare doesn’t know a siren just sounded.</p>
+<p class="st-sub"><b>CrisisShield does</b>, and uses it as evidence to tell residents from bots.</p>
+<aside>This is our one-line difference. Generic tools see traffic. We also see the emergency. A surge that starts two seconds after a siren, from the alert area, going to the shelters page, is residents. That context is what lets us protect people instead of blocking them.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="how">
+<p class="eyebrow">Our solution: CrisisShield AI</p>
+<h2 class="title">Detect → Assess → Contain → Recover, in real time</h2>
+<div class="phases">
+<div class="phase rise" style="--i:0"><p class="phase-step">STEP 1</p><p class="phase-title">Detect</p><p class="phase-text">Traffic spike vs. the normal baseline, matched against the emergency alert feed</p></div>
+<div class="phase rise" style="--i:1"><p class="phase-step">STEP 2</p><p class="phase-title">Assess</p><p class="phase-text">Resident surge or attack? Evidence: location, siren timing, sessions, user-agents, query patterns</p></div>
+<div class="phase hot rise" style="--i:2"><p class="phase-step">STEP 3</p><p class="phase-title">Contain</p><p class="phase-text">Block high-confidence bots, browser-check suspicious ones, serve residents, emergency pages first</p></div>
+<div class="phase rise" style="--i:3"><p class="phase-step">STEP 4</p><p class="phase-title">Recover</p><p class="phase-text">Blocks expire gradually, full site returns, incident report: residents served and time to shelter info</p></div>
+</div>
+<p class="small" style="margin-top:40px">Runs in front of the city website, alongside an existing CDN, not instead of it.</p>
+<aside>CrisisShield follows the four stages from the challenge brief. Detect: a spike compared with the normal baseline, checked against the alert feed. Assess: is this residents or an attack? We weigh location, timing relative to the siren, session cookies, user-agents and query patterns. Contain: block what we’re sure about, quietly check what’s suspicious, never touch residents, and serve emergency pages first. Recover: blocks expire, the full site comes back, and we produce a report measured in residents served.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="additions" class="alt">
+<p class="eyebrow">Our enhancement</p>
+<h2 class="title">What we add on top of existing tools</h2>
+<div class="rows">
+<div class="row rise" style="--i:0"><p class="row-num">1</p><p class="row-title">The siren is evidence</p><p class="row-text">A surge 2 s after an alert, from the alert area, is residents</p></div>
+<div class="row rise" style="--i:1"><p class="row-num">2</p><p class="row-title">A score with reasons</p><p class="row-text">Every source scored 0–100, and the dashboard shows why</p></div>
+<div class="row rise" style="--i:2"><p class="row-num">3</p><p class="row-title">Three levels, not one</p><p class="row-text">Block · invisible 50 ms browser check · serve normally</p></div>
+<div class="row rise" style="--i:3"><p class="row-num">4</p><p class="row-title">Life-saving pages first</p><p class="row-text">Shelter pages from a 10× cheaper cache, capacity reserved</p></div>
+<div class="row rise" style="--i:4"><p class="row-num">5</p><p class="row-title">Website ↔ IoT link</p><p class="row-text">Same attacker on a camera and the website = a diversion</p></div>
+</div>
+<aside>Five things we add. One: the siren itself is evidence. Two: every source gets a score with the reasons shown, so an operator can trust it. Three: instead of block-or-allow, three levels. The middle one is an invisible browser check, about 50 milliseconds of JavaScript. Phones pass without noticing; bots fail. That also fixes the shared mobile IP problem. Four: shelter, instructions and updates pages are served from a cache that’s ten times cheaper, with capacity reserved, so they never go down. Five: we connect the website attack to the city’s IoT. Next slide.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="diversion">
+<p class="eyebrow">Multi-vector attack</p>
+<h2 class="title" style="margin-bottom:40px">The website flood was a diversion</h2>
+<div class="div-wrap">
+<div class="attacker rise" style="--i:0"><p class="attacker-label">ONE ATTACKER</p><p class="attacker-ip">185.220.0.1</p><p class="attacker-text">Part of the botnet flooding the website</p></div>
+<div class="targets">
+<div class="target-row rise" style="--i:1"><x-shape kind="arrow-right" class="arrow"></x-shape><div class="target"><p class="target-title">City website</p><p class="target-text">600 requests/s flood during the siren</p></div></div>
+<div class="target-row rise" style="--i:2"><x-shape kind="arrow-right" class="arrow"></x-shape><div class="target"><p class="target-title">Camera CAM-07</p><p class="target-text">Brute-force login, then the video stream stops</p></div></div>
+<div class="target-row rise" style="--i:3"><x-shape kind="arrow-right" class="arrow"></x-shape><div class="target"><p class="target-title">Traffic controller TC-3</p><p class="target-text">Signal timing changed outside maintenance hours</p></div></div>
+</div>
+</div>
+<p class="response rise" style="--i:4"><b>CrisisShield:</b> same source IP → multi-vector alert → block it across all city services → isolate the IoT network → restore TC-3 from a signed backup</p>
+<aside>This is what connects us to the full challenge brief. While the website is flooded, a camera gets brute-forced and goes offline, and a traffic controller’s timing plan is changed. CrisisShield sees that the IP attacking the camera is the same IP flooding the website. Conclusion: the DDoS is a diversion and the real target is the city’s infrastructure. It blocks that IP across all city services and recommends isolating the IoT network and restoring the traffic controller from backup.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="demo" class="alt">
+<p class="eyebrow">Live demo</p>
+<h2 class="title">Same attack, twice: shield off, then shield on</h2>
+<ol class="steps">
+<li><b>Shield off</b> → “DDoS during emergency”: residents’ bars turn red and the server hits 100%.</li>
+<li><b>Reset, shield on</b> → same scenario: watch Detect → Assess → Contain → Recover.</li>
+<li><b>At ~30 s</b> the camera attack appears and the multi-vector alert lights up.</li>
+</ol>
+<p class="small" style="margin-top:24px">Real HTTP traffic: 1,500 simulated residents and a 360-IP botnet against a live server.</p>
+<aside>Now the demo. Switch to the dashboard. First run the “DDoS during emergency” scenario with the shield off. Point at the red bars: residents failing, server at 100%. That’s today. Then reset, turn the shield on, and run the same scenario. Walk through the phases, point at the evidence panel explaining why, and at the green residents bar staying at 100%. Around 30 seconds in, the camera attack shows up and the multi-vector badge lights up.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="results">
+<p class="eyebrow">Results</p>
+<h2 class="title">Same attack, same 1,500 residents</h2>
+<div class="cards">
+<div class="res rise" style="--i:0"><p class="res-label">Resident requests served during the attack</p><div class="res-pair"><div class="res-col"><p class="res-cap">Shield off</p><p class="res-off">~10%</p></div><div class="res-col"><p class="res-cap">Shield on</p><p class="res-on">100%</p></div></div></div>
+<div class="res rise" style="--i:1"><p class="res-label">Time until the slowest 10% of residents see shelter info</p><div class="res-pair"><div class="res-col"><p class="res-cap">Shield off</p><p class="res-off">56s</p></div><div class="res-col"><p class="res-cap">Shield on</p><p class="res-on">1.4s</p></div></div></div>
+<div class="res rise" style="--i:2"><p class="res-label">Attack requests stopped</p><div class="res-pair"><div class="res-col"><p class="res-cap">Shield off</p><p class="res-off">0%</p></div><div class="res-col"><p class="res-cap">Shield on</p><p class="res-on">97%</p></div></div></div>
+</div>
+<p class="small" style="margin-top:40px">Our success measure is residents served and time to shelter info, not attacks blocked. The 3% that got through arrived in the first seconds, before detection.</p>
+<aside>The numbers from our simulation, same attack both times. Without CrisisShield, only about 10% of residents’ requests succeed during the attack. With it, 100%. The slowest 10% of residents wait 56 seconds for the shelter list without it, and 1.4 seconds with it. That’s the difference that matters when you have 15 seconds to reach a shelter. And 97% of attack requests are stopped; the rest got through in the first few seconds before detection kicked in.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="honest" class="alt">
+<p class="eyebrow">Honest scope and next steps</p>
+<h2 class="title">What’s simulated, and the path to a real city</h2>
+<div class="cols">
+<div class="col">
+<p class="col-title">Simulated in the prototype</p>
+<ul class="col-list">
+<li>Thousands of users from one laptop (IP set in a header)</li>
+<li>IP geolocation and the Home Front Command alert feed</li>
+<li>Server capacity: 300 work units per second</li>
+<li>The detector never sees who is a bot; that label only feeds the scoreboard</li>
+</ul>
+</div>
+<div class="col">
+<p class="col-title accent">Path to production</p>
+<ul class="col-list">
+<li>Deploy as a reverse proxy or edge worker, next to the existing CDN</li>
+<li>Connect the real Pikud HaOref alert feed</li>
+<li>Send correlations to the municipal SOC and IoT monitoring</li>
+<li>Pilot with one municipality</li>
+</ul>
+</div>
+</div>
+<aside>To be transparent: the traffic is real HTTP, but one laptop plays thousands of users, so their IPs are set in a header. Locations, the alert feed and the server’s capacity are simulated. The generator labels each request as resident or bot, but only the scoreboard reads that label; the detector never does. To go live: put CrisisShield in front of the city site next to the existing CDN, connect the real Pikud HaOref feed, send findings to the municipal SOC, and pilot it with one municipality.</aside>
+</section>
+</div>
+<div class="frame">
+<section id="close" style="justify-content:center">
+<p class="eyebrow">CrisisShield AI</p>
+<p class="close-quote">We don’t just stop attacks. We make sure <span class="accent">every resident gets to the shelter list.</span></p>
+<p class="close-sub">[Team name] · Beyond Cyber 2026 · Thank you</p>
+<aside>To close: we don’t just stop attacks. We make sure every resident gets to the shelter list, even while the city is under attack. Thank you, happy to take questions. Likely questions: Isn’t this just Cloudflare? No, we add emergency context and IoT correlation, and we can run next to it. Can attackers fake an Israeli IP? Yes, some of our bots use Israeli home routers, and they’re still caught by behavior and the browser check.</aside>
+</section>
+</div>
+</div>
+<script>
+function fit() {
+  const w = Math.min(window.innerWidth - 32, 1600), s = w / 1920;
+  document.querySelectorAll('.frame').forEach(f => {
+    f.style.width = w + 'px'; f.style.height = (1080 * s) + 'px';
+    f.firstElementChild.style.transform = 'scale(' + s + ')';
+  });
+}
+window.addEventListener('resize', fit); fit();
+</script>
+</body></html>

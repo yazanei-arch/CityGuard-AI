@@ -1,0 +1,25 @@
+<section id="honest" class="alt">
+<p class="eyebrow">Honest scope and next steps</p>
+<h2 class="title">What’s simulated, and the path to a real city</h2>
+<div class="cols">
+<div class="col">
+<p class="col-title">Simulated in the prototype</p>
+<ul class="col-list">
+<li>Thousands of users from one laptop (IP set in a header)</li>
+<li>IP geolocation and the Home Front Command alert feed</li>
+<li>Server capacity: 300 work units per second</li>
+<li>The detector never sees who is a bot; that label only feeds the scoreboard</li>
+</ul>
+</div>
+<div class="col">
+<p class="col-title accent">Path to production</p>
+<ul class="col-list">
+<li>Deploy as a reverse proxy or edge worker, next to the existing CDN</li>
+<li>Connect the real Pikud HaOref alert feed</li>
+<li>Send correlations to the municipal SOC and IoT monitoring</li>
+<li>Pilot with one municipality</li>
+</ul>
+</div>
+</div>
+<aside>To be transparent: the traffic is real HTTP, but one laptop plays thousands of users, so their IPs are set in a header. Locations, the alert feed and the server’s capacity are simulated. The generator labels each request as resident or bot, but only the scoreboard reads that label; the detector never does. To go live: put CrisisShield in front of the city site next to the existing CDN, connect the real Pikud HaOref feed, send findings to the municipal SOC, and pilot it with one municipality.</aside>
+</section>

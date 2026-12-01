@@ -1,0 +1,13 @@
+<section id="existing">
+<p class="eyebrow">What already exists</p>
+<h2 class="title">Strong tools exist. Here’s what they miss in an emergency.</h2>
+<table class="tbl">
+<tr class="tbl-head"><th style="width:28%">Existing solution</th><th style="width:26%">Good at</th><th style="width:46%">Misses during a siren</th></tr>
+<tr><td>Cloudflare / Akamai / AWS Shield</td><td>Absorbing huge floods</td><td>Doesn’t know a siren just sounded, so it may block residents</td></tr>
+<tr><td>Rate limiting</td><td>Stopping one heavy source</td><td>Hundreds of residents share one mobile IP; slow botnets slip under</td></tr>
+<tr><td>CAPTCHA</td><td>Stopping simple bots</td><td>A puzzle for someone running to a shelter</td></tr>
+<tr><td>Waiting room / queue</td><td>Protecting the server</td><td>Puts residents in line for shelter info; treats bots and people alike</td></tr>
+<tr><td>SOC / SIEM</td><td>Collecting alerts</td><td>Website, IoT and siren data sit in separate silos</td></tr>
+</table>
+<aside>We want to be upfront: strong DDoS protection already exists. Cloudflare, Akamai and AWS Shield absorb huge floods. Rate limiting, CAPTCHAs and waiting rooms are standard. But each one is general-purpose. None of them knows the city is under a siren right now. Rate limits hit residents behind shared mobile IPs. CAPTCHAs and queues slow down people who are running. And the website, IoT and alert data live in separate systems. That gap is what we built for.</aside>
+</section>

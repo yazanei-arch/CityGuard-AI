@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body style="margin:0">
+<title>CrisisShield Explainer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+  /* Layout: one 16:9 stage (the part you record), with playback controls underneath it */
+  :root {
+    --bg: #0A1016;
+    --stage: #0F1922;
+    --panel: #16212D;
+    --line: #2A3B4E;
+    --ink: #EEF2F6;
+    --muted: #93A4B8;
+    --res: #4DB2FF;
+    --bot: #F5A845;
+    --ok: #3DD68C;
+    --bad: #FF5C5C;
+    --font: 'Rubik', Arial, 'Segoe UI', sans-serif;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--font);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 20px;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .stage { position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; background: var(--stage); border-radius: 14px; overflow: hidden; container-type: inline-size; }
+  .stage:fullscreen { border-radius: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .chip { position: absolute; top: 3.2%; inset-inline-start: 2.6%; font-size: 1.45cqw; font-weight: 500; color: var(--muted); letter-spacing: .04em; }
+  .chip b { color: var(--ink); font-weight: 700; }
+  .caption {
+    position: absolute; left: 6%; right: 6%; bottom: 4%;
+    text-align: center; font-size: 2.45cqw; line-height: 1.35; font-weight: 500;
+    background: #070C12E0; border: 1px solid var(--line); padding: 1.1cqw 2.2cqw; border-radius: 1.2cqw;
+    text-wrap: balance; transition: opacity .35s ease;
+  }
+  .caption.off { opacity: 0; }
+
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqw; background: #070C12E8; text-align: center; padding: 4cqw; transition: opacity .5s ease; }
+  .overlay.off { opacity: 0; pointer-events: none; }
+  .t-eyebrow { font-size: 1.5cqw; letter-spacing: .25em; text-transform: uppercase; color: var(--res); font-weight: 500; }
+  .t-title { font-size: 6.2cqw; font-weight: 700; line-height: 1.05; }
+  .t-title span { color: var(--res); }
+  .t-sub { font-size: 2.4cqw; color: var(--muted); max-width: 60cqw; text-wrap: balance; line-height: 1.35; }
+
+  .r-head { font-size: 3.4cqw; font-weight: 700; }
+  .r-cards { display: flex; gap: 2.4cqw; }
+  .r-card { width: 30cqw; background: var(--panel); border: 2px solid var(--line); border-radius: 1.4cqw; padding: 2cqw; display: flex; flex-direction: column; gap: .8cqw; }
+  .r-card.good { border-color: var(--res); }
+  .r-label { font-size: 1.7cqw; font-weight: 500; color: var(--muted); }
+  .r-num { font-size: 6.4cqw; font-weight: 700; line-height: 1; }
+  .r-card.bad-c .r-num { color: var(--bad); }
+  .r-card.good .r-num { color: var(--res); }
+  .r-text { font-size: 1.75cqw; line-height: 1.35; color: var(--ink); text-wrap: balance; }
+  .r-tag { font-size: 2.5cqw; font-weight: 500; max-width: 70cqw; text-wrap: balance; line-height: 1.3; }
+  .r-foot { font-size: 1.3cqw; color: var(--muted); }
+
+  .bar { position: relative; height: 10px; background: var(--panel); border-radius: 6px; cursor: pointer; overflow: hidden; }
+  .bar-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--res); border-radius: 6px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .spacer { flex: 1; }
+  button {
+    font: 500 14px/1 var(--font); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 13px; cursor: pointer;
+  }
+  button:hover { border-color: var(--res); }
+  button:focus-visible { outline: 2px solid var(--res); outline-offset: 2px; }
+  button.primary { background: #17406A; border-color: #2D6AA6; min-width: 92px; }
+  button.on { border-color: var(--res); color: var(--res); }
+  .hint { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  @media (max-width: 640px) { .controls button { padding: 8px 10px; font-size: 13px; } }
+</style>
+
+<div class="wrap">
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-label="Animation: CrisisShield sorting residents from bots in front of the city website"></canvas>
+    <div class="chip" id="chip"></div>
+    <div class="caption off" id="caption" aria-live="polite"></div>
+    <div class="overlay" id="titleCard">
+      <div class="t-eyebrow" id="tEyebrow"></div>
+      <div class="t-title">Crisis<span>Shield</span> AI</div>
+      <div class="t-sub" id="tSub"></div>
+    </div>
+    <div class="overlay off" id="resultCard">
+      <div class="r-head" id="rHead"></div>
+      <div class="r-cards">
+        <div class="r-card bad-c"><div class="r-label" id="r1l"></div><div class="r-num">~10%</div><div class="r-text" id="r1t"></div></div>
+        <div class="r-card good"><div class="r-label" id="r2l"></div><div class="r-num">100%</div><div class="r-text" id="r2t"></div></div>
+      </div>
+      <div class="r-tag" id="rTag"></div>
+      <div class="r-foot" id="rFoot"></div>
+    </div>
+  </div>
+
+  <div class="bar" id="bar" title="Jump to a moment"><div class="bar-fill" id="barFill"></div></div>
+  <div class="controls">
+    <button class="primary" id="play" type="button">Pause</button>
+    <button id="restart" type="button">Restart</button>
+    <span class="spacer"></span>
+    <span id="sceneBtns" style="display:flex;flex-wrap:wrap;gap:6px"></span>
+    <span class="spacer"></span>
+    <button id="langEn" type="button" class="on">English</button>
+    <button id="langHe" type="button">עברית</button>
+    <button id="fs" type="button">Fullscreen</button>
+  </div>
+  <p class="hint">To record a video: press Fullscreen (or record just the frame above), then Restart. Keys: Space play/pause · R restart · L switch language.</p>
+</div>
+
+<script>
+(() => {
+  const W = 1600, H = 900, SHX = 860, CAP = 20, TOTAL = 68;
+  const SITE = { x: 1170, y: 170, w: 360, h: 340 };
+  const CLOUD = { x: 250, y: 165 };
+  const CAM = { x: 985, y: 655 }, TL = { x: 1100, y: 655 };
+
+  const SCENES = [
+    { id: 'intro', start: 0 }, { id: 'normal', start: 4 }, { id: 'siren', start: 11 }, { id: 'attack', start: 20 },
+    { id: 'shield', start: 32 }, { id: 'iot', start: 47 }, { id: 'result', start: 58 },
+  ];
+
+  const T = {
+    en: {
+      scene: { intro: 'Intro', normal: 'Normal day', siren: 'Sirens', attack: 'The attack', shield: 'CrisisShield', iot: 'The distraction', result: 'Result' },
+      eyebrow: 'Smart City Cyber · Beyond Cyber 2026',
+      sub: 'How we keep the city website working for residents during an emergency',
+      captions: [
+        [4, 'This is the city’s website. On a normal day, a few residents visit it.'],
+        [11, 'Sirens! Thousands of residents open the website at once to find the nearest shelter.'],
+        [16, 'The site handles the rush. Everyone sees the shelter list.'],
+        [20, 'At that exact moment, attackers flood the site with fake traffic from bots.'],
+        [25, 'The server is overloaded. Most residents can’t load the page, and don’t know where to go.'],
+        [32, 'Now with CrisisShield in front of the website. It knows a siren just sounded, so it expects a crowd of residents.'],
+        [38, 'Residents go straight through. Bots are blocked.'],
+        [42, 'Anyone suspicious gets a quick, invisible check. People pass in a split second, bots fail.'],
+        [47, 'The flood was also a distraction: the same attacker is hacking city cameras and traffic lights.'],
+        [51, 'CrisisShield connects the dots and blocks that attacker across all city systems.'],
+        [55, 'Cameras and traffic lights are restored.'],
+      ],
+      residents: 'Residents', attackers: 'Attackers (bots)', site: 'City website', alert: 'ALERT – go to a shelter',
+      shelters: 'Open shelters', online: 'Online', overloaded: 'Overloaded', protected: 'Protected', load: 'Server load',
+      cantLoad: 'Page won’t load', siren: 'SIREN', meter: 'Residents getting through', resident: 'Resident', bot: 'Bot',
+      suspicious: 'Suspicious', checking: 'checking…', iot: 'Cameras & traffic lights', same: 'Same attacker!',
+      blocked: 'BLOCKED EVERYWHERE', hacked: 'hacked', restored: 'restored',
+      rHead: 'The result', r1l: 'Without protection', r1t: 'of residents could load the page during the attack',
+      r2l: 'With CrisisShield', r2t: 'of residents got the shelter list, within about a second',
+      rTag: 'We don’t just stop attacks. We make sure every resident gets to the shelter list.',
+      rFoot: 'Measured in our prototype: 1,500 simulated residents and a 360-IP botnet.',
+      play: 'Play', pause: 'Pause', replay: 'Replay',
+    },
+    he: {
+      scene: { intro: 'פתיחה', normal: 'יום רגיל', siren: 'אזעקה', attack: 'המתקפה', shield: 'CrisisShield', iot: 'הסחת הדעת', result: 'התוצאה' },
+      eyebrow: 'Smart City Cyber · Beyond Cyber 2026',
+      sub: 'איך אנחנו שומרים על אתר העירייה זמין לתושבים בשעת חירום',
+      captions: [
+        [4, 'זה אתר העירייה. ביום רגיל, מעט תושבים נכנסים אליו.'],
+        [11, 'אזעקה! אלפי תושבים נכנסים לאתר באותו רגע כדי למצוא את המקלט הקרוב.'],
+        [16, 'האתר עומד בעומס. כולם רואים את רשימת המקלטים.'],
+        [20, 'בדיוק באותו רגע, תוקפים מציפים את האתר בתעבורה מזויפת של בוטים.'],
+        [25, 'השרת קורס מעומס. רוב התושבים לא מצליחים לפתוח את הדף, ולא יודעים לאן ללכת.'],
+        [32, 'עכשיו עם CrisisShield לפני האתר. הוא יודע שהייתה אזעקה, ולכן מצפה להמון תושבים.'],
+        [38, 'תושבים עוברים ישר. בוטים נחסמים.'],
+        [42, 'מי שנראה חשוד עובר בדיקה מהירה ושקופה. אנשים עוברים תוך שבריר שנייה, בוטים נכשלים.'],
+        [47, 'ההצפה הייתה גם הסחת דעת: אותו תוקף פורץ למצלמות ולרמזורים של העיר.'],
+        [51, 'CrisisShield מחבר בין האירועים, וחוסם את התוקף בכל מערכות העיר.'],
+        [55, 'המצלמות והרמזורים חוזרים לפעול.'],
+      ],
+      residents: 'תושבים', attackers: 'תוקפים (בוטים)', site: 'אתר העירייה', alert: 'התרעה – היכנסו למקלט',
+      shelters: 'מקלטים פתוחים', online: 'פעיל', overloaded: 'קורס מעומס', protected: 'מוגן', load: 'עומס על השרת',
+      cantLoad: 'הדף לא נטען', siren: 'אזעקה', meter: 'תושבים שמצליחים להיכנס', resident: 'תושב', bot: 'בוט',
+      suspicious: 'חשוד', checking: 'בודק…', iot: 'מצלמות ורמזורים', same: 'אותו תוקף!',
+      blocked: 'נחסם בכל המערכות', hacked: 'נפרץ', restored: 'שוחזר',
+      rHead: 'התוצאה', r1l: 'בלי הגנה', r1t: 'מהתושבים הצליחו לפתוח את הדף בזמן המתקפה',
+      r2l: 'עם CrisisShield', r2t: 'מהתושבים קיבלו את רשימת המקלטים, תוך כשנייה',
+      rTag: 'אנחנו לא רק עוצרים מתקפות. אנחנו דואגים שכל תושב יגיע לרשימת המקלטים.',
+      rFoot: 'נמדד באב־טיפוס שלנו: 1,500 תושבים מדומים ובוטנט של 360 כתובות IP.',
+      play: 'נגן', pause: 'השהה', replay: 'נגן שוב',
+    },
+  };
+
+  // ---------- state
+  let lang = 'en';
+  try { if (localStorage.getItem('cs-lang') === 'he') lang = 'he'; } catch (e) { /* storage unavailable */ }
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let t = 0, playing = !reduce, last = performance.now();
+  let ents = [], flashes = [], costs = [], outcomes = [], acc = { res: 0, bot: 0, sus: 0 }, loadS = 0;
+
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
+  let scale = 1, dpr = 1;
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    const w = stage.clientWidth, h = stage.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    scale = w / W;
+  }
+  window.addEventListener('resize', resize);
+  document.addEventListener('fullscreenchange', resize);
+
+  // ---------- city skyline (fixed)
+  const buildings = [];
+  { let x = 30; let s = 7; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    while (x < 380) { const w = 40 + rnd() * 34, h = 90 + rnd() * 120; buildings.push({ x, w, h, seed: rnd() }); x += w + 6; } }
+
+  // ---------- helpers
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const sceneAt = tt => SCENES.reduce((s, sc) => (tt >= sc.start ? sc : s), SCENES[0]);
+  function txt(s, x, y, size, color, align = 'center', weight = 500) {
+    ctx.font = `${weight} ${size}px Rubik, Arial, sans-serif`;
+    ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
+    ctx.direction = lang === 'he' ? 'rtl' : 'ltr';
+    ctx.fillText(s, x, y);
+  }
+  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+  function cfg(tt) {
+    if (tt < 4) return { res: 0.8 };
+    if (tt < 11) return { res: 1.5 };
+    if (tt < 20) return { res: tt < 12.5 ? 1.5 + (tt - 11) / 1.5 * 12.5 : 14, siren: true };
+    if (tt < 32) return { res: 10, bot: Math.min(36, (tt - 20) * 18), siren: true };
+    if (tt < 47) return { res: 10, bot: 36, sus: tt > 41 ? 3 : 0.7, siren: true, shield: true };
+    if (tt < 58) return { res: 6, bot: tt < 51 ? 24 : tt < 53 ? 24 * (53 - tt) / 2 : 0, sus: tt < 51 ? 1.2 : 0, siren: true, shield: true, iot: true };
+    return { res: 2, siren: true, shield: true };
+  }
+  const shieldAmt = tt => (tt < 32 ? 0 : clamp(tt - 32, 0, 1));
+
+  function spawn(kind) {
+    let sx, sy, speed, truth = kind;
+    if (kind === 'res') { sx = 40 + Math.random() * 320; sy = 470 + Math.random() * 200; speed = 250 + Math.random() * 90; }
+    else if (kind === 'bot') { sx = CLOUD.x - 90 + Math.random() * 180; sy = CLOUD.y - 25 + Math.random() * 60; speed = 380 + Math.random() * 120; }
+    else { sx = 60 + Math.random() * 260; sy = 320 + Math.random() * 110; speed = 280 + Math.random() * 60; truth = Math.random() < 0.5 ? 'bot' : 'res'; }
+    const tx = SITE.x, ty = SITE.y + 80 + Math.random() * (SITE.h - 110);
+    ents.push({ kind, truth, sx, sy, tx, ty, x: sx, y: sy, d: Math.hypot(tx - sx, ty - sy), p: 0, speed, state: 'go', st: 0, ph: Math.random() * 6.28, shielded: false });
+  }
+  function retarget(e) { e.sx = e.x; e.sy = e.y; e.d = Math.hypot(e.tx - e.x, e.ty - e.y); e.p = 0; }
+
+  function arrive(e) {
+    const cost = e.truth === 'bot' ? 4 : 1;
+    costs.push({ t, c: cost });
+    const load = costs.reduce((a, c) => a + c.c, 0);
+    const ok = load <= CAP || Math.random() < CAP / load;
+    if (e.truth === 'res') outcomes.push({ t, ok });
+    e.state = ok ? 'ok' : 'fail'; e.st = 0;
+  }
+
+  function reset(to) {
+    t = to; ents = []; flashes = []; costs = []; outcomes = []; acc = { res: 0, bot: 0, sus: 0 }; loadS = 0;
+  }
+
+  // ---------- simulation step
+  function step(dt) {
+    const c = cfg(t), sh = shieldAmt(t) > 0.6;
+    for (const k of ['res', 'bot', 'sus']) {
+      acc[k] += (c[k] || 0) * dt;
+      while (acc[k] >= 1) { acc[k] -= 1; spawn(k); }
+    }
+    costs = costs.filter(x => x.t > t - 1);
+    outcomes = outcomes.filter(x => x.t > t - 4);
+    const load = costs.reduce((a, x) => a + x.c, 0);
+    loadS += (load - loadS) * Math.min(1, dt * 4);
+
+    for (const e of ents) {
+      e.st += dt;
+      if (e.state === 'go') {
+        e.p = Math.min(1, e.p + dt * e.speed / e.d);
+        e.x = e.sx + (e.tx - e.sx) * e.p;
+        e.y = e.sy + (e.ty - e.sy) * e.p + Math.sin(e.p * 9 + e.ph) * 5;
+        if (sh && !e.shielded && e.sx < SHX && e.x >= SHX - 10) {
+          e.shielded = true;
+          if (e.kind === 'bot') { e.state = 'blocked'; e.st = 0; flashes.push({ x: SHX, y: e.y, good: false, st: 0 }); }
+          else if (e.kind === 'sus') { e.state = 'check'; e.st = 0; e.x = SHX - 14; }
+          else flashes.push({ x: SHX, y: e.y, good: true, st: 0 });
+        }
+        if (e.state === 'go' && e.p >= 1) arrive(e);
+      } else if (e.state === 'check' && e.st > 0.75) {
+        if (e.truth === 'bot') { e.kind = 'bot'; e.state = 'blocked'; e.st = 0; flashes.push({ x: SHX, y: e.y, good: false, st: 0 }); }
+        else { e.kind = 'res'; e.state = 'go'; e.st = 0; e.passed = true; retarget(e); flashes.push({ x: SHX, y: e.y, good: true, st: 0 }); }
+      } else if (e.state === 'blocked') { e.x -= 140 * dt; }
+      else if (e.state === 'fail') { e.x -= 170 * dt; }
+    }
+    ents = ents.filter(e => !((e.state === 'blocked' && e.st > 0.8) || (e.state === 'fail' && e.st > 0.9) || (e.state === 'ok' && e.st > 0.5)));
+    for (const f of flashes) f.st += dt;
+    flashes = flashes.filter(f => f.st < 0.5);
+  }
+
+  // ---------- drawing
+  function drawPerson(x, y, color, a = 1) {
+    ctx.globalAlpha = a; ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x, y - 9, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y + 6, 9, Math.PI, 0); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function drawBot(x, y, color, a = 1) {
+    ctx.globalAlpha = a; ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x, y - 15); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y - 16, 2.5, 0, Math.PI * 2); ctx.fill();
+    rr(x - 9, y - 9, 18, 16, 4); ctx.fill();
+    ctx.fillStyle = '#0F1922'; ctx.fillRect(x - 5, y - 4, 3, 3); ctx.fillRect(x + 2, y - 4, 3, 3);
+    ctx.globalAlpha = 1;
+  }
+  function drawSus(x, y, a = 1) {
+    ctx.globalAlpha = a; ctx.fillStyle = '#7D8C9E';
+    ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1; txt('?', x, y + 1, 16, '#0F1922', 'center', 700);
+  }
+  function mark(x, y, good, a = 1) {
+    ctx.globalAlpha = a; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.strokeStyle = good ? '#3DD68C' : '#FF5C5C';
+    ctx.beginPath();
+    if (good) { ctx.moveTo(x - 7, y); ctx.lineTo(x - 2, y + 5); ctx.lineTo(x + 8, y - 6); }
+    else { ctx.moveTo(x - 6, y - 6); ctx.lineTo(x + 6, y + 6); ctx.moveTo(x + 6, y - 6); ctx.lineTo(x - 6, y + 6); }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  function shieldPath(x, y, s) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - s); ctx.lineTo(x + s * 0.85, y - s * 0.65); ctx.lineTo(x + s * 0.85, y + s * 0.05);
+    ctx.quadraticCurveTo(x + s * 0.8, y + s * 0.75, x, y + s);
+    ctx.quadraticCurveTo(x - s * 0.8, y + s * 0.75, x - s * 0.85, y + s * 0.05);
+    ctx.lineTo(x - s * 0.85, y - s * 0.65); ctx.closePath();
+  }
+
+  function draw() {
+    const L = T[lang], c = cfg(t), sa = shieldAmt(t), sc = sceneAt(t).id;
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+    ctx.fillStyle = '#0F1922'; ctx.fillRect(0, 0, W, H);
+    // faint grid
+    ctx.strokeStyle = '#15222E'; ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    // siren rings over the city
+    if (c.siren) {
+      const age = t - 11;
+      for (let i = 0; i < 3; i++) {
+        const ph = ((age * 0.8 + i / 3) % 1);
+        ctx.strokeStyle = `rgba(255,92,92,${(1 - ph) * (age < 6 ? 0.55 : 0.22)})`; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(205, 590, 60 + ph * 190, 0, Math.PI * 2); ctx.stroke();
+      }
+      rr(150, 378, 110, 34, 17); ctx.fillStyle = '#C62828'; ctx.fill();
+      txt(L.siren, 205, 396, 18, '#FFF5F5', 'center', 700);
+    }
+
+    // city skyline
+    for (const b of buildings) {
+      ctx.fillStyle = '#1C2A39'; ctx.fillRect(b.x, 690 - b.h, b.w, b.h);
+      ctx.fillStyle = c.siren ? '#F5D27A' : '#3A5068';
+      for (let wy = 690 - b.h + 12; wy < 676; wy += 22) for (let wx = b.x + 8; wx < b.x + b.w - 10; wx += 14) {
+        if (((wx * 7 + wy * 13 + b.seed * 100) % 5) > 1.6) ctx.fillRect(wx, wy, 6, 9);
+      }
+    }
+    ctx.fillStyle = '#24364A'; ctx.fillRect(20, 690, 380, 3);
+    txt(L.residents, 205, 446, 22, '#93A4B8');
+
+    // botnet cloud
+    const ca = clamp((t - 19) / 1, 0, 1) * (sc === 'result' ? 0.35 : 1);
+    if (ca > 0) {
+      ctx.globalAlpha = ca;
+      ctx.fillStyle = '#2A2430'; ctx.strokeStyle = '#F5A845'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      [[-80, 10, 42], [-30, -14, 52], [30, -8, 50], [80, 12, 40], [0, 22, 46]].forEach(([dx, dy, r]) => { ctx.moveTo(CLOUD.x + dx + r, CLOUD.y + dy); ctx.arc(CLOUD.x + dx, CLOUD.y + dy, r, 0, Math.PI * 2); });
+      ctx.fill();
+      for (let i = 0; i < 5; i++) drawBot(CLOUD.x - 70 + i * 35, CLOUD.y + 8 + (i % 2) * 14, '#F5A845', ca);
+      ctx.globalAlpha = ca; txt(L.attackers, CLOUD.x, CLOUD.y + 92, 22, '#F5A845');
+      ctx.globalAlpha = 1;
+    }
+
+    // IoT devices + hidden attack (distraction scene)
+    if (sc === 'iot') {
+      const it = t - 47, fade = clamp(it / 0.6, 0, 1);
+      const hacked = it < 4, linked = it >= 4, restored = it >= 8;
+      ctx.globalAlpha = fade;
+      // attack line from cloud to devices
+      ctx.setLineDash([12, 10]); ctx.lineDashOffset = -t * 60; ctx.lineWidth = 3;
+      ctx.strokeStyle = linked ? 'rgba(147,164,184,.35)' : '#FF5C5C';
+      ctx.beginPath(); ctx.moveTo(CLOUD.x + 40, CLOUD.y + 40); ctx.quadraticCurveTo(560, 760, CAM.x - 30, CAM.y); ctx.stroke();
+      ctx.setLineDash([]);
+      txt(L.iot, (CAM.x + TL.x) / 2, CAM.y - 58, 20, '#93A4B8');
+      // camera
+      ctx.fillStyle = '#2B3A4C'; rr(CAM.x - 26, CAM.y - 16, 44, 30, 6); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(CAM.x + 18, CAM.y - 8); ctx.lineTo(CAM.x + 32, CAM.y - 16); ctx.lineTo(CAM.x + 32, CAM.y + 14); ctx.lineTo(CAM.x + 18, CAM.y + 6); ctx.fill();
+      ctx.fillStyle = '#0F1922'; ctx.beginPath(); ctx.arc(CAM.x - 4, CAM.y - 1, 8, 0, Math.PI * 2); ctx.fill();
+      // traffic light
+      ctx.fillStyle = '#2B3A4C'; rr(TL.x - 14, TL.y - 34, 28, 68, 8); ctx.fill();
+      const blink = Math.floor(t * 4) % 2 === 0;
+      ['#FF5C5C', '#F5A845', '#3DD68C'].forEach((col, i) => {
+        ctx.fillStyle = hacked && !restored ? (blink ? col : '#1A2430') : (i === 2 ? col : '#1A2430');
+        ctx.beginPath(); ctx.arc(TL.x, TL.y - 21 + i * 21, 7, 0, Math.PI * 2); ctx.fill();
+      });
+      // status badges
+      [CAM, TL].forEach(d => {
+        const good = restored;
+        rr(d.x - 44, d.y + 34, 88, 26, 13); ctx.fillStyle = good ? '#123524' : '#3A1518'; ctx.fill();
+        txt(good ? L.restored : L.hacked, d.x, d.y + 47, 15, good ? '#3DD68C' : '#FF8A8A', 'center', 700);
+      });
+      if (linked) {
+        // shield links the attacker
+        ctx.strokeStyle = '#4DB2FF'; ctx.lineWidth = 3; ctx.setLineDash([4, 8]);
+        ctx.beginPath(); ctx.moveTo(SHX - 20, 128); ctx.lineTo(CLOUD.x + 110, CLOUD.y - 10); ctx.stroke(); ctx.setLineDash([]);
+        rr((SHX + CLOUD.x) / 2 - 90, 108, 180, 34, 17); ctx.fillStyle = '#12304A'; ctx.fill();
+        txt(L.same, (SHX + CLOUD.x) / 2, 125, 18, '#BFE3FF', 'center', 700);
+        // stamp
+        ctx.save(); ctx.translate(CLOUD.x, CLOUD.y + 5); ctx.rotate(-0.12);
+        ctx.strokeStyle = '#FF5C5C'; ctx.lineWidth = 4; rr(-150, -24, 300, 48, 8); ctx.stroke();
+        ctx.fillStyle = 'rgba(15,25,34,.85)'; ctx.fill();
+        txt(L.blocked, 0, 1, 22, '#FF5C5C', 'center', 700);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // website card
+    const overloaded = loadS > CAP * 1.05;
+    const shk = overloaded ? (Math.random() - 0.5) * 4 : 0;
+    const sx = SITE.x + shk, sy = SITE.y;
+    rr(sx, sy, SITE.w, SITE.h, 14); ctx.fillStyle = '#16212D'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = overloaded ? '#FF5C5C' : sa > 0.6 ? '#4DB2FF' : '#2A3B4E'; ctx.stroke();
+    ctx.save(); rr(sx, sy, SITE.w, SITE.h, 14); ctx.clip();
+    ctx.fillStyle = '#1E2B3A'; ctx.fillRect(sx, sy, SITE.w, 38);
+    ['#FF5C5C', '#F5A845', '#3DD68C'].forEach((col, i) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx + 20 + i * 16, sy + 19, 5, 0, Math.PI * 2); ctx.fill(); });
+    txt(L.site, sx + SITE.w / 2 + 20, sy + 20, 18, '#EEF2F6', 'center', 500);
+    let yy = sy + 52;
+    if (c.siren) { ctx.fillStyle = '#C62828'; ctx.fillRect(sx + 16, yy, SITE.w - 32, 36); txt(L.alert, sx + SITE.w / 2, yy + 18, 17, '#FFF5F5', 'center', 700); yy += 48; }
+    txt(L.shelters, lang === 'he' ? sx + SITE.w - 20 : sx + 20, yy + 12, 18, '#EEF2F6', lang === 'he' ? 'right' : 'left', 700);
+    yy += 34;
+    for (let i = 0; i < (c.siren ? 4 : 5); i++) {
+      const ix = lang === 'he' ? sx + SITE.w - 34 : sx + 34;
+      ctx.fillStyle = '#4DB2FF';
+      ctx.beginPath(); ctx.moveTo(ix - 10, yy + 4); ctx.lineTo(ix, yy - 6); ctx.lineTo(ix + 10, yy + 4); ctx.fill(); ctx.fillRect(ix - 7, yy + 4, 14, 9);
+      ctx.fillStyle = '#2D3E52';
+      const bw = 170 + ((i * 47) % 90);
+      ctx.fillRect(lang === 'he' ? ix - 24 - bw : ix + 24, yy, bw, 10);
+      yy += 38;
+    }
+    if (overloaded) {
+      ctx.fillStyle = 'rgba(58,15,18,.9)'; ctx.fillRect(sx, sy + 38, SITE.w, SITE.h - 38);
+      txt('503', sx + SITE.w / 2, sy + 160, 72, '#FF5C5C', 'center', 700);
+      txt(L.cantLoad, sx + SITE.w / 2, sy + 225, 24, '#FFB3B3', 'center', 500);
+    }
+    ctx.restore();
+    // status pill + load bar
+    const status = overloaded ? [L.overloaded, '#3A1518', '#FF8A8A'] : sa > 0.6 ? [L.protected, '#12304A', '#BFE3FF'] : [L.online, '#123524', '#3DD68C'];
+    rr(SITE.x + SITE.w / 2 - 90, 524, 180, 32, 16); ctx.fillStyle = status[1]; ctx.fill();
+    txt(status[0], SITE.x + SITE.w / 2, 541, 17, status[2], 'center', 700);
+    const pct = Math.round(loadS / CAP * 100);
+    txt(`${L.load} ${pct}%`, SITE.x + SITE.w / 2, 578, 17, '#93A4B8');
+    rr(SITE.x, 594, SITE.w, 12, 6); ctx.fillStyle = '#1E2B3A'; ctx.fill();
+    rr(SITE.x, 594, SITE.w * clamp(loadS / CAP, 0, 1), 12, 6);
+    ctx.fillStyle = loadS > CAP ? '#FF5C5C' : loadS > CAP * 0.7 ? '#F5A845' : '#3DD68C'; ctx.fill();
+
+    // shield
+    if (sa > 0) {
+      const top = 170, bot = 690, mid = (top + bot) / 2, half = (bot - top) / 2 * sa;
+      const g = ctx.createLinearGradient(SHX - 12, 0, SHX + 12, 0);
+      g.addColorStop(0, 'rgba(77,178,255,0)'); g.addColorStop(0.5, 'rgba(77,178,255,.9)'); g.addColorStop(1, 'rgba(77,178,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(SHX - 12, mid - half, 24, half * 2);
+      ctx.globalAlpha = sa;
+      shieldPath(SHX, 128, 26); ctx.fillStyle = '#12304A'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#4DB2FF'; ctx.stroke();
+      ctx.lineWidth = 4; ctx.strokeStyle = '#F5A845'; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(SHX - 9, 129); ctx.lineTo(SHX - 2, 136); ctx.lineTo(SHX + 10, 120); ctx.stroke();
+      txt('CrisisShield', SHX + 38, 130, 24, '#BFE3FF', 'left', 700);
+      ctx.globalAlpha = 1;
+    }
+    for (const f of flashes) {
+      ctx.strokeStyle = f.good ? `rgba(61,214,140,${1 - f.st * 2})` : `rgba(255,92,92,${1 - f.st * 2})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(f.x, f.y, 10 + f.st * 40, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+    }
+
+    // entities
+    for (const e of ents) {
+      let a = 1;
+      if (e.state === 'blocked') a = 1 - e.st / 0.8;
+      if (e.state === 'fail') a = 1 - e.st / 0.9;
+      if (e.state === 'ok') a = 1 - e.st / 0.5;
+      const col = e.state === 'blocked' ? '#7D8C9E' : null;
+      if (e.kind === 'res') drawPerson(e.x, e.y, col || '#4DB2FF', a);
+      else if (e.kind === 'bot') drawBot(e.x, e.y, col || '#F5A845', a);
+      else drawSus(e.x, e.y, a);
+      if (e.state === 'check') {
+        ctx.strokeStyle = '#EEF2F6'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(e.x, e.y, 17, e.st * 9, e.st * 9 + 4); ctx.stroke();
+      }
+      if (e.state === 'blocked') mark(e.x, e.y - 26, false, a);
+      if (e.truth === 'res' && e.state === 'ok') mark(e.x, e.y - 26, true, a);
+      if (e.truth === 'res' && e.state === 'fail') mark(e.x, e.y - 26, false, a);
+    }
+
+    // legend (from the attack on)
+    if (t >= 20 && sc !== 'result') {
+      const items = [['res', L.resident], ['bot', L.bot]];
+      if (t >= 32) items.push(['sus', L.suspicious]);
+      let lx = 560;
+      ctx.globalAlpha = clamp(t - 20, 0, 1);
+      for (const [k, label] of items) {
+        if (k === 'res') drawPerson(lx, 48, '#4DB2FF'); else if (k === 'bot') drawBot(lx, 50, '#F5A845'); else drawSus(lx, 46);
+        ctx.globalAlpha = clamp(t - 20, 0, 1);
+        ctx.font = '500 19px Rubik, Arial, sans-serif';
+        const w = ctx.measureText(label).width;
+        txt(label, lx + 22 + (lang === 'he' ? w : 0), 47, 19, '#C9D5E2', lang === 'he' ? 'right' : 'left');
+        lx += 22 + w + 44;
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // residents meter
+    if (t >= 20 && sc !== 'result') {
+      const n = outcomes.length, okN = outcomes.filter(o => o.ok).length;
+      const v = n ? Math.round(okN / n * 100) : null;
+      rr(1250, 36, 280, 104, 14); ctx.fillStyle = '#121C27'; ctx.fill(); ctx.strokeStyle = '#2A3B4E'; ctx.lineWidth = 2; ctx.stroke();
+      txt(L.meter, 1390, 62, 17, '#93A4B8');
+      const col = v === null ? '#93A4B8' : v >= 90 ? '#3DD68C' : v >= 50 ? '#F5A845' : '#FF5C5C';
+      txt(v === null ? '–' : v + '%', 1390, 106, 46, col, 'center', 700);
+    }
+  }
+
+  // ---------- UI text
+  function applyLang() {
+    const L = T[lang];
+    document.documentElement.lang = lang;
+    $('caption').dir = lang === 'he' ? 'rtl' : 'ltr';
+    $('chip').dir = lang === 'he' ? 'rtl' : 'ltr';
+    for (const id of ['titleCard', 'resultCard']) $(id).dir = lang === 'he' ? 'rtl' : 'ltr';
+    $('tEyebrow').textContent = L.eyebrow; $('tSub').textContent = L.sub;
+    for (const k of ['rHead', 'r1l', 'r1t', 'r2l', 'r2t', 'rTag', 'rFoot']) $(k).textContent = L[k];
+    $('langEn').classList.toggle('on', lang === 'en'); $('langHe').classList.toggle('on', lang === 'he');
+    buildSceneButtons(); lastCap = null; updateUi();
+  }
+  function buildSceneButtons() {
+    const box = $('sceneBtns'); box.textContent = '';
+    SCENES.forEach((s, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.id = s.id;
+      b.textContent = `${i + 1}. ${T[lang].scene[s.id]}`;
+      b.addEventListener('click', () => { reset(s.start); playing = true; updateUi(); });
+      box.appendChild(b);
+    });
+  }
+  let lastCap = null;
+  function updateUi() {
+    const L = T[lang], sc = sceneAt(t), idx = SCENES.indexOf(sc);
+    $('chip').innerHTML = `<b>${idx + 1} / ${SCENES.length}</b> · ${L.scene[sc.id]}`;
+    const cap = L.captions.reduce((s, c) => (t >= c[0] ? c : s), null);
+    const showCap = cap && sc.id !== 'result' && sc.id !== 'intro';
+    if (cap !== lastCap) { $('caption').textContent = cap ? cap[1] : ''; lastCap = cap; }
+    $('caption').classList.toggle('off', !showCap);
+    $('titleCard').classList.toggle('off', sc.id !== 'intro');
+    $('resultCard').classList.toggle('off', sc.id !== 'result');
+    $('barFill').style.width = (t / TOTAL * 100) + '%';
+    $('play').textContent = t >= TOTAL ? L.replay : playing ? L.pause : L.play;
+    document.querySelectorAll('#sceneBtns button').forEach(b => b.classList.toggle('on', b.dataset.id === sc.id));
+  }
+
+  // ---------- controls
+  $('play').addEventListener('click', () => { if (t >= TOTAL) { reset(0); playing = true; } else playing = !playing; updateUi(); });
+  $('restart').addEventListener('click', () => { reset(0); playing = true; updateUi(); });
+  $('langEn').addEventListener('click', () => { lang = 'en'; try { localStorage.setItem('cs-lang', 'en'); } catch (e) {} applyLang(); });
+  $('langHe').addEventListener('click', () => { lang = 'he'; try { localStorage.setItem('cs-lang', 'he'); } catch (e) {} applyLang(); });
+  $('fs').addEventListener('click', () => { try { const p = stage.requestFullscreen && stage.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) {} });
+  $('bar').addEventListener('click', ev => {
+    const r = $('bar').getBoundingClientRect();
+    reset(clamp((ev.clientX - r.left) / r.width, 0, 0.999) * TOTAL); updateUi();
+  });
+  document.addEventListener('keydown', ev => {
+    if (ev.target.tagName === 'INPUT') return;
+    if (ev.code === 'Space') { ev.preventDefault(); $('play').click(); }
+    else if (ev.key === 'r' || ev.key === 'R') $('restart').click();
+    else if (ev.key === 'l' || ev.key === 'L') (lang === 'en' ? $('langHe') : $('langEn')).click();
+  });
+
+  // ---------- loop
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (playing && t < TOTAL) {
+      t = Math.min(TOTAL, t + dt);
+      step(dt);
+      if (t >= TOTAL) playing = false;
+      updateUi();
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  resize(); applyLang();
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(t0 => { last = t0; frame(t0); }));
+})();
+</script>
+
+</body>
+</html>

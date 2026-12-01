@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrisisShield AI – Municipal Cyber Defense</title>
+<style>
+  :root{
+    --bg:#0b1118; --panel:#121a24; --panel2:#17212d; --line:#243142; --text:#e6edf5; --muted:#8a9bb0;
+    --green:#2ecc71; --blue:#3fa7ff; --amber:#f5b041; --red:#ff4d4f; --violet:#9b7bff; --grey:#5b6b7f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line);background:#0e1620;flex-wrap:wrap}
+  .brand{font-weight:700;font-size:19px;letter-spacing:.3px}
+  .brand span{color:var(--blue)}
+  .sub{color:var(--muted);font-size:12px}
+  .spacer{flex:1}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px 12px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--blue)}
+  button.primary{background:#1d3b5c;border-color:#2b5a8a}
+  button.danger{background:#4a1d22;border-color:#7a2a31}
+  .toggle{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:7px;border:1px solid var(--line);cursor:pointer;user-select:none;font-weight:600}
+  .toggle .dot{width:12px;height:12px;border-radius:50%}
+  .toggle.on{background:#123524;border-color:#1f6b43}.toggle.on .dot{background:var(--green)}
+  .toggle.off{background:#3a1518;border-color:#7a2a31}.toggle.off .dot{background:var(--red)}
+  main{padding:14px 20px;display:grid;gap:14px;grid-template-columns:repeat(12,1fr)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+  .card h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600}
+  .c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+  @media (max-width:1200px){.c3,.c4,.c5,.c6,.c7,.c8{grid-column:span 12}}
+  .status{display:flex;flex-direction:column;justify-content:center}
+  .cls{font-size:26px;font-weight:700;margin:2px 0 6px}
+  .clsdesc{color:var(--muted)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{font-size:12px;padding:3px 9px;border-radius:20px;border:1px solid var(--line);background:var(--panel2)}
+  .chip.red{border-color:#7a2a31;background:#3a1518;color:#ffb3b5}
+  .chip.amber{border-color:#7a5a1f;background:#3a2c12;color:#ffd9a0}
+  .chip.blue{border-color:#2b5a8a;background:#122a42;color:#b9dcff}
+  .chip.green{border-color:#1f6b43;background:#123524;color:#a9f0c6}
+  .gauge{display:flex;align-items:center;gap:16px}
+  .phases{display:flex;gap:6px;margin-top:4px}
+  .ph{flex:1;text-align:center;padding:10px 4px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-weight:600;font-size:13px}
+  .ph small{display:block;font-weight:400;font-size:11px;margin-top:2px}
+  .ph.done{color:var(--text);border-color:#2b5a8a}
+  .ph.active{background:#1d3b5c;border-color:var(--blue);color:#fff;box-shadow:0 0 0 2px #3fa7ff33}
+  .ph.active.crit{background:#4a1d22;border-color:var(--red);box-shadow:0 0 0 2px #ff4d4f33}
+  .phasenote{color:var(--muted);font-size:12px;margin-top:8px;min-height:32px}
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+  @media (max-width:1200px){.kpis{grid-template-columns:repeat(3,1fr)}}
+  .kpi .v{font-size:28px;font-weight:700}
+  .kpi .l{color:var(--muted);font-size:12px}
+  .kpi .s{color:var(--muted);font-size:11px;margin-top:2px}
+  canvas{width:100%;display:block}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .ev{margin-bottom:9px}
+  .ev .row{display:flex;justify-content:space-between;font-size:12.5px}
+  .bar{height:7px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:3px}
+  .bar>div{height:100%;border-radius:4px;transition:width .4s}
+  .note{font-size:12.5px;padding:8px 10px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);margin-bottom:10px}
+  .tl{max-height:360px;overflow:auto;font-size:12.5px}
+  .tl div{padding:5px 0;border-bottom:1px solid #1b2633;display:flex;gap:8px}
+  .tl .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tl .crit{color:#ff9a9c}.tl .warn{color:#ffd28a}.tl .ok{color:#8ff0b8}.tl .info{color:#b9dcff}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{color:var(--muted);font-weight:600;text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}
+  td{padding:5px 4px;border-bottom:1px solid #1b2633;vertical-align:top}
+  .tag{font-size:11px;padding:1px 7px;border-radius:10px;font-weight:600}
+  .tag.block{background:#4a1d22;color:#ffb3b5}.tag.challenge{background:#3a2c12;color:#ffd9a0}.tag.allow{background:#123524;color:#a9f0c6}
+  .why{color:var(--muted);font-size:11px}
+  .devices{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:10px}
+  .dev{font-size:11px;text-align:center;padding:6px 2px;border-radius:6px;border:1px solid var(--line);background:var(--panel2)}
+  .dev.ok{border-color:#1f6b43}.dev.offline{border-color:var(--red);background:#3a1518}.dev.tampered{border-color:var(--violet);background:#251a45}.dev.alert{border-color:var(--amber);background:#3a2c12}
+  .corr{border-left:3px solid var(--grey);padding:6px 10px;margin-bottom:8px;background:var(--panel2);border-radius:0 7px 7px 0;font-size:12.5px}
+  .corr.strong{border-color:var(--red)}.corr.medium{border-color:var(--amber)}
+  .corr ul{margin:4px 0 0;padding-left:18px;color:#cfe0f0}
+  .report{font-size:13px}
+  .report b{color:#fff}
+  .muted{color:var(--muted)}
+  .scen{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">Crisis<span>Shield</span> AI</div>
+    <div class="sub">Municipal web server protection · Demo City · Smart City Cyber</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="scen">
+    <button onclick="scenario('normal')" title="Normal day traffic">▶ Normal day</button>
+    <button onclick="scenario('surge')" class="primary" title="Siren → thousands of residents">▶ Emergency surge</button>
+    <button onclick="scenario('attack')" title="DDoS, no emergency">▶ DDoS only</button>
+    <button onclick="scenario('combo')" class="danger" title="Siren + DDoS + IoT attack">▶ DDoS during emergency</button>
+    <button onclick="post('/api/stop')">■ Stop</button>
+    <button onclick="post('/api/reset')">Reset</button>
+  </div>
+  <div id="shield" class="toggle on" onclick="toggleShield()"><span class="dot"></span><span id="shieldTxt">Shield ON</span></div>
+</header>
+
+<main>
+  <section class="card c5 status">
+    <h3>Situation</h3>
+    <div class="cls" id="cls">–</div>
+    <div class="clsdesc" id="clsdesc"></div>
+    <div class="chips" id="chips"></div>
+  </section>
+  <section class="card c3">
+    <h3>Risk score</h3>
+    <div class="gauge"><canvas id="gauge" width="220" height="130" style="max-width:220px"></canvas></div>
+    <div class="muted" style="font-size:12px" id="riskNote"></div>
+  </section>
+  <section class="card c4">
+    <h3>Response phase</h3>
+    <div class="phases" id="phases"></div>
+    <div class="phasenote" id="phasenote"></div>
+  </section>
+
+  <section class="card c12">
+    <div class="kpis">
+      <div class="kpi"><div class="l">Residents served (last 10s)</div><div class="v" id="k1">–</div><div class="s">real residents whose request succeeded</div></div>
+      <div class="kpi"><div class="l">Residents who reached shelter info</div><div class="v" id="k2">–</div><div class="s" id="k2s">since the alert</div></div>
+      <div class="kpi"><div class="l">Median time to shelter info</div><div class="v" id="k3">–</div><div class="s">first visit → shelter list shown</div></div>
+      <div class="kpi"><div class="l">Attack requests stopped (10s)</div><div class="v" id="k4">–</div><div class="s">blocked or browser-checked</div></div>
+      <div class="kpi"><div class="l">Server load</div><div class="v" id="k5">–</div><div class="s" id="k5s">of capacity</div></div>
+      <div class="kpi"><div class="l">Incoming traffic</div><div class="v" id="k6">–</div><div class="s" id="k6s">requests / second</div></div>
+    </div>
+  </section>
+
+  <section class="card c8">
+    <h3>Traffic per second – who got served</h3>
+    <canvas id="traffic" height="230"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--green)"></i>Residents served</span>
+      <span><i style="background:var(--red)"></i>Residents failed (503 / blocked)</span>
+      <span><i style="background:var(--amber)"></i>Residents browser-checked (auto-pass)</span>
+      <span><i style="background:var(--grey)"></i>Attack stopped</span>
+      <span><i style="background:var(--violet)"></i>Attack reached server</span>
+      <span><i style="background:var(--blue);height:2px"></i>Server load %</span>
+    </div>
+    <div class="muted" style="font-size:11px;margin-top:6px">Resident / attack split uses simulation ground truth for scoring only – the detector never sees it.</div>
+  </section>
+  <section class="card c4">
+    <h3>Evidence – resident surge or attack?</h3>
+    <div class="note" id="sirenNote">–</div>
+    <div id="evidence"></div>
+    <div class="muted" style="font-size:12px" id="evScore"></div>
+  </section>
+
+  <section class="card c4">
+    <h3>Incident timeline</h3>
+    <div class="tl" id="timeline"></div>
+  </section>
+  <section class="card c4">
+    <h3>Top sources (last 5s)</h3>
+    <table><thead><tr><th>Source</th><th>Rate</th><th>Score</th><th>Action</th></tr></thead><tbody id="sources"></tbody></table>
+    <h3 style="margin-top:14px">Networks</h3>
+    <table><thead><tr><th>Network</th><th>CC</th><th>IPs</th><th>Req/s</th><th>Blocked</th></tr></thead><tbody id="prefixes"></tbody></table>
+  </section>
+  <section class="card c4">
+    <h3>City IoT &amp; multi-vector correlation</h3>
+    <div class="devices" id="devices"></div>
+    <div id="corr"><div class="muted" style="font-size:12.5px">No IoT incidents correlated.</div></div>
+  </section>
+
+  <section class="card c12" id="reportCard" style="display:none">
+    <h3>Last incident report</h3>
+    <div class="report" id="report"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let state = null;
+
+async function post(url, body) {
+  await fetch(url, {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body || {})});
+  poll();
+}
+const scenario = name => post('/api/scenario', {name});
+const toggleShield = () => post('/api/shield', {on: !(state && state.shield)});
+
+const CLS = {
+  NORMAL:      {color:'var(--green)', desc:'Traffic matches the normal baseline.'},
+  SURGE:       {color:'var(--blue)',  desc:'Residents are looking for emergency information. No attack indicators, so nobody is blocked. Emergency pages are prioritized.'},
+  UNEXPLAINED: {color:'var(--amber)', desc:'Traffic spike with no emergency alert to explain it. Suspicious sources get a browser check.'},
+  ATTACK:      {color:'var(--red)',   desc:'Bot traffic identified. High-confidence bots blocked, suspicious sources browser-checked.'},
+  ATTACK_SURGE:{color:'var(--red)',   desc:'Attackers are hiding inside a real emergency surge. Filtering bots while keeping residents served.'},
+};
+const PHASES = [['DETECT','Detect'],['ASSESS','Assess'],['CONTAIN','Contain'],['RECOVER','Recover']];
+
+function render(s) {
+  state = s;
+  $('shield').className = 'toggle ' + (s.shield ? 'on' : 'off');
+  $('shieldTxt').textContent = s.shield ? 'Shield ON' : 'Shield OFF';
+
+  const c = CLS[s.cls];
+  $('cls').textContent = s.clsLabel; $('cls').style.color = c.color;
+  $('clsdesc').textContent = s.shield ? c.desc : (s.cls === 'NORMAL' ? c.desc : 'Shield is OFF – detection only, no protection.');
+  const chips = [];
+  if (s.siren && s.siren.active) chips.push(`<span class="chip red">🚨 Alert: ${esc(s.siren.area)} · ${s.siren.ago}s ago</span>`);
+  if (s.lite) chips.push('<span class="chip amber">Lite emergency mode</span>');
+  if (s.multiVector) chips.push('<span class="chip red">MULTI-VECTOR: IoT linked</span>');
+  if (s.scenario) chips.push(`<span class="chip blue">Scenario: ${esc(s.scenario.name)} · ${s.scenario.running ? s.scenario.elapsed + 's' : 'finished'}</span>`);
+  if (!s.shield) chips.push('<span class="chip red">Protection disabled</span>');
+  $('chips').innerHTML = chips.join('');
+
+  drawGauge(s.risk);
+  $('riskNote').textContent = `Attack evidence ${s.attackEvidence}/100 · load ${Math.round(s.util*100)}%`;
+
+  const idx = PHASES.findIndex(p => p[0] === s.phase);
+  const crit = s.cls.startsWith('ATTACK');
+  $('phases').innerHTML = PHASES.map(([k, l], i) => {
+    const cls = i === idx ? 'active' + (crit ? ' crit' : '') : (idx >= 0 && i < idx ? 'done' : '');
+    const sub = i === idx ? Math.round((s.now - s.phaseSince)/1000) + 's' : (idx >= 0 && i < idx ? '✓' : '');
+    return `<div class="ph ${cls}">${l}<small>${sub}&nbsp;</small></div>`;
+  }).join('');
+  const lastPhase = [...s.timeline].reverse().find(e => e.msg.startsWith('['));
+  $('phasenote').textContent = s.phase === 'MONITORING' ? 'Monitoring – no active incident.' : (lastPhase ? lastPhase.msg.replace(/^\[\w+\]\s*/, '') : '');
+
+  const k = s.kpi;
+  setKpi('k1', k.residentsServedPct, v => v + '%', v => v >= 95 ? 'var(--green)' : v >= 70 ? 'var(--amber)' : 'var(--red)');
+  $('k2').textContent = k.shelter.total ? `${k.shelter.reached} / ${k.shelter.total}` : '–';
+  $('k2').style.color = !k.shelter.total ? '' : k.shelter.reached / k.shelter.total > 0.9 ? 'var(--green)' : k.shelter.reached / k.shelter.total > 0.6 ? 'var(--amber)' : 'var(--red)';
+  setKpi('k3', k.shelter.median, v => v + 's', v => v <= 5 ? 'var(--green)' : v <= 20 ? 'var(--amber)' : 'var(--red)');
+  setKpi('k4', k.attackStoppedPct, v => v + '%', v => v >= 90 ? 'var(--green)' : v >= 50 ? 'var(--amber)' : 'var(--red)');
+  setKpi('k5', Math.round(s.util * 100), v => v + '%', v => v < 70 ? 'var(--green)' : v < 95 ? 'var(--amber)' : 'var(--red)');
+  $('k5s').textContent = `of ${s.capacity} work units/s`;
+  $('k6').textContent = s.rps; $('k6s').textContent = `req/s · baseline ${s.baseline.toFixed(1)}`;
+
+  drawTraffic(s.history);
+
+  $('sirenNote').textContent = s.sirenNote || '–';
+  $('evidence').innerHTML = s.evidence.map(e => {
+    const col = e.dir === 'legit' ? 'var(--green)' : e.dir === 'attack' ? (e.v > .3 ? 'var(--red)' : 'var(--amber)') : 'var(--blue)';
+    return `<div class="ev"><div class="row"><span>${esc(e.label)}</span><b>${Math.round(e.v*100)}%</b></div><div class="bar"><div style="width:${Math.round(e.v*100)}%;background:${col}"></div></div></div>`;
+  }).join('');
+  $('evScore').textContent = `Attack-evidence score ${s.attackEvidence}/100 (attack threshold 25)`;
+
+  $('timeline').innerHTML = s.timeline.slice().reverse().map(e =>
+    `<div><span class="t">${new Date(e.t).toLocaleTimeString('en-GB')}</span><span class="${e.level}">${esc(e.msg)}</span></div>`).join('');
+
+  $('sources').innerHTML = s.sources.map(r => `<tr><td>${esc(r.ip)} <span class="muted">${esc(r.country)}</span><div class="why">${esc(r.why.join(' · '))}</div></td><td>${r.rate.toFixed(1)}/s</td><td>${r.score}</td><td><span class="tag ${esc(r.action)}">${esc(r.action)}</span></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No traffic</td></tr>';
+  $('prefixes').innerHTML = s.prefixes.map(p => `<tr><td>${esc(p.prefix)}</td><td>${esc(p.country)}</td><td>${p.ips}</td><td>${p.rate.toFixed(1)}</td><td>${p.blocked ? `<span class="tag block">${p.blocked}</span>` : '0'}</td></tr>`).join('');
+
+  $('devices').innerHTML = Object.entries(s.iot).map(([id, d]) => `<div class="dev ${d.status}" title="${esc(d.kind)} · ${esc(d.zone)}">${esc(id)}<br><span class="muted">${d.status === 'ok' ? 'ok' : esc(d.status)}</span></div>`).join('');
+  if (s.correlations.length) {
+    $('corr').innerHTML = s.correlations.slice().reverse().map(c => `<div class="corr ${c.strength}"><b>${esc(c.device)}</b> · ${esc(c.type)} · <span class="tag ${c.strength === 'strong' ? 'block' : 'challenge'}">${esc(c.strength)} link to DDoS</span><div>${esc(c.reason)}</div><ul>${c.recs.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>`).join('');
+  } else $('corr').innerHTML = '<div class="muted" style="font-size:12.5px">No IoT incidents correlated.</div>';
+
+  if (s.report) {
+    const r = s.report;
+    $('reportCard').style.display = '';
+    $('report').innerHTML = `Shield <b>${r.shield ? 'ON' : 'OFF'}</b> · duration <b>${r.duration}s</b> · peak <b>${r.peakRps} req/s</b> · residents served <b>${r.residentsServedPct}%</b>` +
+      (r.hadAttack && r.attackStoppedPct !== null ? ` · attack requests stopped <b>${r.attackStoppedPct}%</b>` : '') +
+      ` · <b>${r.shelterReached}/${r.shelterTotal}</b> alert-time residents reached shelter info (median <b>${r.medianTtiSec ?? '–'}s</b>)` +
+      (s.genResult ? `<div class="muted" style="margin-top:6px">Generator view: ${s.genResult.gotShelter}/${s.genResult.residentsEmergency} residents got shelter info · median ${s.genResult.medianTtiSec ?? '–'}s · p90 ${s.genResult.p90TtiSec ?? '–'}s · ${s.genResult.botSent} bot requests sent, ${s.genResult.botOk} served</div>` : '');
+  } else $('reportCard').style.display = 'none';
+}
+
+function setKpi(id, v, fmt, colorFn) {
+  const el = $(id);
+  if (v === null || v === undefined) { el.textContent = '–'; el.style.color = ''; return; }
+  el.textContent = fmt(v); el.style.color = colorFn(v);
+}
+
+function fitCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight || +cv.getAttribute('height');
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [ctx, w, h];
+}
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function drawTraffic(h) {
+  const cv = $('traffic'); cv.style.height = '230px';
+  const [ctx, W, H] = fitCanvas(cv);
+  ctx.clearRect(0, 0, W, H);
+  const padL = 40, padR = 40, padB = 18, padT = 6, N = 120;
+  const pw = W - padL - padR, ph = H - padT - padB;
+  const tot = x => x.resOk + x.resFail + x.resCh + x.botStop + x.botThrough;
+  const max = Math.max(50, ...h.map(tot));
+  const step = niceStep(max);
+  const top = Math.ceil(max / step) * step;
+  ctx.font = '11px Segoe UI'; ctx.fillStyle = css('--muted'); ctx.strokeStyle = '#1b2633'; ctx.lineWidth = 1;
+  for (let v = 0; v <= top; v += step) {
+    const y = padT + ph - v / top * ph;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.fillText(v, padL - 6, y + 4);
+  }
+  ctx.textAlign = 'left';
+  [0, 50, 100].forEach(p => ctx.fillText(p + '%', W - padR + 6, padT + ph - p / 100 * ph + 4));
+  const bw = pw / N;
+  const off = N - h.length;
+  const layers = [['resOk','--green'],['resCh','--amber'],['resFail','--red'],['botThrough','--violet'],['botStop','--grey']];
+  h.forEach((x, i) => {
+    let y = padT + ph;
+    const xPos = padL + (off + i) * bw;
+    for (const [k, col] of layers) {
+      const hh = x[k] / top * ph;
+      if (hh <= 0) continue;
+      ctx.fillStyle = css(col);
+      ctx.fillRect(xPos + 0.5, y - hh, Math.max(1, bw - 1), hh);
+      y -= hh;
+    }
+  });
+  ctx.strokeStyle = css('--blue'); ctx.lineWidth = 2; ctx.beginPath();
+  h.forEach((x, i) => {
+    const xp = padL + (off + i) * bw + bw / 2, yp = padT + ph - Math.min(1, x.util) * ph;
+    i ? ctx.lineTo(xp, yp) : ctx.moveTo(xp, yp);
+  });
+  ctx.stroke();
+  ctx.fillStyle = css('--muted'); ctx.textAlign = 'center';
+  ctx.fillText('last 2 minutes →', padL + pw / 2, H - 3);
+}
+function niceStep(max) {
+  const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  return [1, 2, 5, 10].map(m => m * p).find(s => s >= raw);
+}
+
+function drawGauge(v) {
+  const cv = $('gauge'); const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height, cx = W / 2, cy = H - 18, r = 82;
+  ctx.clearRect(0, 0, W, H);
+  ctx.lineWidth = 16; ctx.lineCap = 'round';
+  ctx.strokeStyle = '#1b2633'; ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, 2 * Math.PI); ctx.stroke();
+  const col = v < 30 ? css('--green') : v < 60 ? css('--amber') : css('--red');
+  ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI, Math.PI + Math.PI * Math.max(0.01, v / 100)); ctx.stroke();
+  ctx.fillStyle = col; ctx.font = 'bold 34px Segoe UI'; ctx.textAlign = 'center'; ctx.fillText(v, cx, cy - 8);
+  ctx.fillStyle = css('--muted'); ctx.font = '11px Segoe UI'; ctx.fillText('/ 100', cx, cy + 10);
+}
+
+async function poll() {
+  try { const r = await fetch('/api/state', {cache:'no-store'}); render(await r.json()); } catch (e) { /* server restarting */ }
+}
+setInterval(poll, 1000); poll();
+window.addEventListener('resize', () => state && drawTraffic(state.history));
+</script>
+</body>
+</html>
