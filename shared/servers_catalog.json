@@ -1,0 +1,42 @@
+{
+  "SRV-WEB-01": {
+    "name": "Web Server",
+    "role": "אתר העירייה ושירותי תושבים",
+    "criticality_weight": 15,
+    "containment_action": "חסימת תעבורה ב-WAF והעברה לדף תחזוקה",
+    "operational_impact": "השבתת שירותי תושב מקוונים בלבד",
+    "recovery_steps": ["פריסת Image נקי", "חיבור מחדש"]
+  },
+  "SRV-DB-01": {
+    "name": "Database Server",
+    "role": "אחסון מידע עירוני",
+    "criticality_weight": 25,
+    "containment_action": "העברה למצב קריאה בלבד (Read-Only)",
+    "operational_impact": "עיכוב בעדכון נתונים בזמן אמת",
+    "recovery_steps": ["אימות נתונים", "שחזור מגיבוי נקי"]
+  },
+  "SRV-DNS-01": {
+    "name": "DNS Server",
+    "role": "תרגום שמות דומיינים",
+    "criticality_weight": 20,
+    "containment_action": "נעילת רשומות והפניה ל-DNS משני",
+    "operational_impact": "מניעת הפניית תושבים לשרתים זדוניים",
+    "recovery_steps": ["ניקוי Cache", "אימות רשומות"]
+  },
+  "SRV-AUTH-01": {
+    "name": "Authentication Server",
+    "role": "אימות משתמשים והרשאות",
+    "criticality_weight": 25,
+    "containment_action": "הקפאת Tokens חדשים וביטול Sessions חשודים",
+    "operational_impact": "מניעת התחברות חדשה לעובדים, שירותי שטח ממשיכים",
+    "recovery_steps": ["איפוס מפתחות", "אכיפת MFA"]
+  },
+  "SRV-BKP-01": {
+    "name": "Backup Server",
+    "role": "גיבוי ושחזור מידע",
+    "criticality_weight": 15,
+    "containment_action": "ניתוק יזום מהרשת (Air-Gap לוגי)",
+    "operational_impact": "אפס פגיעה בשוטף; הגנה על הגיבויים מכופר",
+    "recovery_steps": ["בדיקת תקינות Hash", "חיבור מחדש"]
+  }
+}
