@@ -1,0 +1,16 @@
+{
+  "_note": "Dashboard asset catalog. Weights sum to 100 and drive the functional continuity score. IDs are the proposed shared canonical form (lowercase, kebab-case).",
+  "assets": [
+    {"asset_id": "srv-web-01", "name": "Web Server", "kind": "server", "zone": "municipal-it", "service": "Municipal website & resident services", "weight": 15, "depends_on": ["srv-db-01", "srv-auth-01", "srv-dns-01"]},
+    {"asset_id": "srv-db-01", "name": "Database Server", "kind": "server", "zone": "municipal-it", "service": "Municipal data storage", "weight": 20, "depends_on": []},
+    {"asset_id": "srv-dns-01", "name": "DNS Server", "kind": "server", "zone": "municipal-it", "service": "Domain name resolution", "weight": 10, "depends_on": []},
+    {"asset_id": "srv-auth-01", "name": "Authentication Server", "kind": "server", "zone": "municipal-it", "service": "Staff login & permissions", "weight": 15, "depends_on": ["srv-db-01"]},
+    {"asset_id": "srv-bkp-01", "name": "Backup Server", "kind": "server", "zone": "municipal-it", "service": "Backup & restore", "weight": 10, "depends_on": []},
+    {"asset_id": "video-server-01", "name": "Video Server", "kind": "server", "zone": "seg-downtown-a", "service": "City camera recording", "weight": 8, "depends_on": ["cam-01", "cam-02"]},
+    {"asset_id": "cam-01", "name": "Camera 01", "kind": "iot", "zone": "seg-downtown-a", "service": "Downtown surveillance", "weight": 4, "depends_on": []},
+    {"asset_id": "cam-02", "name": "Camera 02", "kind": "iot", "zone": "seg-downtown-a", "service": "Downtown surveillance", "weight": 4, "depends_on": []},
+    {"asset_id": "traffic-controller-01", "name": "Traffic Controller", "kind": "iot", "zone": "seg-downtown-a", "service": "Downtown traffic lights", "weight": 8, "depends_on": ["traffic-mgmt-01"]},
+    {"asset_id": "traffic-mgmt-01", "name": "Traffic Management", "kind": "server", "zone": "seg-downtown-a", "service": "Central traffic control", "weight": 4, "depends_on": []},
+    {"asset_id": "network-monitor-01", "name": "Network Monitor", "kind": "network", "zone": "seg-downtown-a", "service": "Segment monitoring", "weight": 2, "depends_on": []}
+  ]
+}
