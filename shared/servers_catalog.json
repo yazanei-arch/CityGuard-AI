@@ -1,42 +1,74 @@
 {
   "SRV-WEB-01": {
-    "name": "Web Server",
-    "role": "אתר העירייה ושירותי תושבים",
+    "name": "Municipal Web Portal",
+    "role": "Public citizen services & web portal",
+    "service": "citizen_portal",
     "criticality_weight": 15,
-    "containment_action": "חסימת תעבורה ב-WAF והעברה לדף תחזוקה",
-    "operational_impact": "השבתת שירותי תושב מקוונים בלבד",
-    "recovery_steps": ["פריסת Image נקי", "חיבור מחדש"]
+    "containment_action": "Enable WAF rate-limiting and switch portal to static read-only mode",
+    "operational_impact": "Citizens can view info, online form submissions paused",
+    "recovery_steps": ["Verify clean web container image", "Restore normal routing", "Run HTTP health checks"]
   },
   "SRV-DB-01": {
-    "name": "Database Server",
-    "role": "אחסון מידע עירוני",
+    "name": "Core Municipal Database",
+    "role": "Central citizen & infrastructure database",
+    "service": "core_database",
     "criticality_weight": 25,
-    "containment_action": "העברה למצב קריאה בלבד (Read-Only)",
-    "operational_impact": "עיכוב בעדכון נתונים בזמן אמת",
-    "recovery_steps": ["אימות נתונים", "שחזור מגיבוי נקי"]
+    "containment_action": "Restrict DB write privileges and isolate external network segments",
+    "operational_impact": "Read-only queries active; new record writes queued",
+    "recovery_steps": ["Validate transaction log integrity", "Failover to verified replica", "Re-enable write access"]
   },
   "SRV-DNS-01": {
-    "name": "DNS Server",
-    "role": "תרגום שמות דומיינים",
+    "name": "Internal & Public DNS Server",
+    "role": "Domain name resolution for city services",
+    "service": "dns_resolution",
     "criticality_weight": 20,
-    "containment_action": "נעילת רשומות והפניה ל-DNS משני",
-    "operational_impact": "מניעת הפניית תושבים לשרתים זדוניים",
-    "recovery_steps": ["ניקוי Cache", "אימות רשומות"]
+    "containment_action": "Flush DNS cache, lock zone transfers, and switch to secondary resolver",
+    "operational_impact": "Slight latency increase; internal resolution preserved",
+    "recovery_steps": ["Audit DNS zone records", "Restore signed zones", "Verify resolution latency"]
   },
   "SRV-AUTH-01": {
-    "name": "Authentication Server",
-    "role": "אימות משתמשים והרשאות",
+    "name": "Identity & Authentication Server",
+    "role": "SSO and operator access control",
+    "service": "identity_auth",
     "criticality_weight": 25,
-    "containment_action": "הקפאת Tokens חדשים וביטול Sessions חשודים",
-    "operational_impact": "מניעת התחברות חדשה לעובדים, שירותי שטח ממשיכים",
-    "recovery_steps": ["איפוס מפתחות", "אכיפת MFA"]
+    "containment_action": "Revoke active anomalous tokens and enforce MFA step-up",
+    "operational_impact": "Operators required to re-authenticate; active sessions preserved",
+    "recovery_steps": ["Rotate signing keys", "Audit privileged accounts", "Restore standard SSO policy"]
   },
   "SRV-BKP-01": {
-    "name": "Backup Server",
-    "role": "גיבוי ושחזור מידע",
+    "name": "Air-Gapped Backup Server",
+    "role": "Immutable backup & disaster recovery vault",
+    "service": "backup_vault",
     "criticality_weight": 15,
-    "containment_action": "ניתוק יזום מהרשת (Air-Gap לוגי)",
-    "operational_impact": "אפס פגיעה בשוטף; הגנה על הגיבויים מכופר",
-    "recovery_steps": ["בדיקת תקינות Hash", "חיבור מחדש"]
+    "containment_action": "Sever network mount points (Air-Gap) to prevent ransomware encryption",
+    "operational_impact": "Scheduled backups paused; zero impact on live city operations",
+    "recovery_steps": ["Verify snapshot checksums", "Scan backup staging area", "Re-enable encrypted backup link"]
+  },
+  "CAM-01": {
+    "name": "North Junction Surveillance Camera",
+    "role": "Live video monitoring feed 1",
+    "service": "video_monitoring",
+    "criticality_weight": 10,
+    "containment_action": "Targeted network segment isolation & preserve volatile telemetry evidence",
+    "operational_impact": "CAM-01 stream offline; CAM-02 backup angle maintains junction coverage",
+    "recovery_steps": ["Verify firmware signature", "Reset unauthorized config changes", "Restore RTSP video stream"]
+  },
+  "CAM-02": {
+    "name": "South Junction Surveillance Camera",
+    "role": "Live video monitoring feed 2",
+    "service": "video_monitoring",
+    "criticality_weight": 10,
+    "containment_action": "Lock configuration write-access and monitor stream continuity",
+    "operational_impact": "Full monitoring active with locked config",
+    "recovery_steps": ["Verify stream bitrate", "Confirm redundancy link with CAM-01"]
+  },
+  "TRAFFIC-CTRL-01": {
+    "name": "Main Intersection Traffic Controller",
+    "role": "Automated traffic light synchronization",
+    "service": "traffic_control",
+    "criticality_weight": 25,
+    "containment_action": "Switch traffic controller to local fail-safe timing mode and isolate shared network segment",
+    "operational_impact": "Smart adaptive timing paused; safe local fixed-cycle signals remain operational",
+    "recovery_steps": ["Inspect shared network segment", "Gradually restore central telemetry", "Verify signal sync"]
   }
 }
