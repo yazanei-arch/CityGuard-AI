@@ -28,6 +28,14 @@ def test_health(client):
     assert client.get("/health").json() == {"status": "ok", "team": "Dashboard"}
 
 
+def test_page_and_static_files_are_served(client):
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "CityGuard AI" in page.text
+    assert client.get("/static/app.js").status_code == 200
+    assert client.get("/static/style.css").status_code == 200
+
+
 def test_initial_state(client):
     body = client.get("/api/state").json()
     assert body["continuity"] == 100.0

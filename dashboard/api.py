@@ -9,16 +9,20 @@ Run:  python -m dashboard            (http://localhost:8004)
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 from typing import Any
 
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from dashboard.replay import DEFAULT_SCENARIO, ReplayRunner, scenario_names
 from dashboard.state import DashboardState
 
 DEFAULT_PORT = 8004
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(title="CityGuard AI - Dashboard", version="0.1.0")
 app.add_middleware(
@@ -27,6 +31,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 state = DashboardState()
 _replay_lock = threading.Lock()
@@ -83,6 +88,11 @@ def _stop_replay() -> None:
 
 
 # ------------------------------------------------------------------ routes
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "team": "Dashboard"}
